@@ -14,6 +14,7 @@ import {
   Layers
 } from 'lucide-react';
 import { apiUrl } from '../utils/api.js';
+import { Skeleton, GlassCard } from '../components/glass/Primitives.jsx';
 
 export function ReportsView({ activeDeviceId = 'node-03' }) {
   const [selectedDevice, setSelectedDevice] = useState(activeDeviceId);
@@ -136,10 +137,7 @@ export function ReportsView({ activeDeviceId = 'node-03' }) {
       </div>
 
       {loading ? (
-        <div className="p-12 text-center text-xs text-[#A3A3A3] bg-[#1E1E1E] rounded-xl border border-[#333333] flex items-center justify-center gap-2">
-          <RefreshCw size={16} className="animate-spin text-[#16A34A]" />
-          <span>Compiling regulatory audit dataset...</span>
-        </div>
+        <Skeleton label="Loading report" />
       ) : reportData ? (
         <div className="space-y-6">
           {/* Quick Metrics Cards */}
@@ -320,7 +318,7 @@ export function ReportsView({ activeDeviceId = 'node-03' }) {
             </div>
           </div>
         </div>
-      ) : null}
+      ) : <GlassCard role="status">No report available. Check the device ID and try again.</GlassCard>}
     </div>
   );
 }

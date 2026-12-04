@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { TrendChart } from '../components/TrendChart.jsx';
 import { GlassHero } from '../components/GlassHero.jsx';
+import { TelemetryPanel } from '../components/glass/TelemetryPanel.jsx';
 import { ShelfLifeGauge } from '../components/ShelfLifeGauge.jsx';
 import { DualModalSpoilageWidget } from '../components/DualModalSpoilageWidget.jsx';
 import { tempColor, tempBadge, vocColor, vocBadge, shelfLifeColor, fmtTs } from '../utils/helpers.js';
@@ -149,6 +150,7 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
     <div className="space-y-6">
       {loadError && <div className="glass-notice" role="alert">Unable to refresh overview. Displayed data may be out of date. <button onClick={() => loadOverview()}>Try again</button></div>}
       <GlassHero deviceId={currentDeviceId} reading={latestR} shelfLife={shelfLife} online={isTelemetryLive} stale={isTelemetryStale} onRefresh={() => loadOverview()} refreshing={refreshing} />
+      <TelemetryPanel reading={latestR} shelfLife={shelfLife} readings={liveReadings} online={isTelemetryLive} />
 
       {/* ─── TOP HORIZONTAL SECTION: DUAL-MODAL SRI & THERMAL STABILITY TELEMETRY ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">

@@ -4,6 +4,7 @@
  */
 
 import { fmtTs, fmtDuration, alertLabel } from '../utils/helpers.js'
+import { GlassCard } from './glass/Primitives.jsx'
 
 const SEV_BADGE = {
   critical: 'bg-[#A31C18]/15 text-[#A31C18] border-[#A31C18]/30',
@@ -14,15 +15,15 @@ const SEV_BADGE = {
 export function AlertTable({ alerts = [] }) {
   if (alerts.length === 0) {
     return (
-      <div className="bg-[#1E1E1E] border border-[#333333] rounded-xl p-5 shadow-sm">
+      <GlassCard>
         <h2 className="text-xs font-bold text-[#A3A3A3] uppercase tracking-widest mb-3">Alert History</h2>
         <p className="text-[#A3A3A3] text-sm">No alerts recorded for this device.</p>
-      </div>
+      </GlassCard>
     )
   }
 
   return (
-    <div className="bg-[#1E1E1E] border border-[#333333] rounded-xl shadow-sm overflow-hidden">
+    <GlassCard className="overflow-hidden">
       <div className="px-5 py-4 border-b border-[#333333]">
         <h2 className="text-xs font-bold text-[#A3A3A3] uppercase tracking-widest">Alert History</h2>
       </div>
@@ -61,7 +62,7 @@ export function AlertTable({ alerts = [] }) {
           </tbody>
         </table>
       </div>
-    </div>
+    </GlassCard>
   )
 }
 

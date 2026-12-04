@@ -16,6 +16,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { apiUrl } from '../utils/api.js';
+import { GlassCard } from '../components/glass/Primitives.jsx';
 
 export function InventoryView() {
   const [items, setItems] = useState([]);
@@ -239,6 +240,7 @@ export function InventoryView() {
       )}
 
       {/* Warehouse Summary Cards */}
+      {!loading && !error && warehouses.length === 0 && <GlassCard>No warehouses are available yet.</GlassCard>}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {warehouses.map(w => (
           <div key={w.id} className="p-4 rounded-xl bg-[#1E1E1E] border border-[#333333] flex items-center justify-between gap-3 shadow-sm hover:border-[#444444] transition-colors">

@@ -15,6 +15,7 @@ import {
   Compass
 } from 'lucide-react';
 import { apiUrl } from '../utils/api.js';
+import { GlassCard } from '../components/glass/Primitives.jsx';
 
 export function FleetMapView({ activeDeviceId = 'node-03', liveTemp = 26.1, onTriggerBuzzer, buzzerActive = false }) {
   const [selectedTruck, setSelectedTruck] = useState('TRK-809');
@@ -155,6 +156,7 @@ export function FleetMapView({ activeDeviceId = 'node-03', liveTemp = 26.1, onTr
         </div>
       </div>
 
+      <GlassCard role="note">Demo routes and vehicle locations are illustrative and are not live GPS data.</GlassCard>
       {/* Main Map & Vehicle Telemetry Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Interactive Tactical Dark Vector Map */}

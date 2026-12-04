@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Truck, Plus, CheckCircle2, Clock, AlertTriangle, ArrowRight, ShieldCheck } from 'lucide-react';
 import { apiUrl } from '../utils/api.js';
+import { GlassCard, Skeleton } from '../components/glass/Primitives.jsx';
 
 export function ShipmentsView() {
   const [shipments, setShipments] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [formData, setFormData] = useState({
     shipment_code: `SHP-${Date.now().toString().slice(-6)}`,
@@ -19,15 +21,18 @@ export function ShipmentsView() {
   });
 
   const loadData = () => {
+    setLoading(true);
+    setError('');
     Promise.all([
-      fetch(apiUrl('/api/shipments')).then(r => r.json()),
-      fetch(apiUrl('/api/warehouses')).then(r => r.json())
+      fetch(apiUrl('/api/shipments')).then(r => { if (!r.ok) throw new Error('Unable to load shipments'); return r.json(); }),
+      fetch(apiUrl('/api/warehouses')).then(r => { if (!r.ok) throw new Error('Unable to load warehouses'); return r.json(); })
     ]).then(([shipData, whData]) => {
       setShipments(shipData.shipments || []);
       setWarehouses(whData.warehouses || []);
       setLoading(false);
     }).catch(err => {
       console.error(err);
+      setError(err.message);
       setLoading(false);
     });
   };
@@ -81,6 +86,9 @@ export function ShipmentsView() {
       </div>
 
       {/* Shipments List */}
+      {loading && <Skeleton label="Loading shipments" />}
+      {error && <GlassCard role="alert">{error} <button onClick={loadData}>Retry</button></GlassCard>}
+      {!loading && !error && shipments.length === 0 && <GlassCard>No shipments yet. Dispatch a shipment to get started.</GlassCard>}
       <div className="space-y-4">
         {shipments.map(s => {
           const isAtRisk = s.risk_level === 'high' || s.risk_level === 'critical';

@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ShellControls, MobileDrawer } from './components/glass/ShellControls.jsx';
+import { TelemetryPanel } from './components/glass/TelemetryPanel.jsx';
 import { Sidebar } from './components/Sidebar.jsx';
 import { OverviewView } from './views/OverviewView.jsx';
 import { InventoryView } from './views/InventoryView.jsx';
@@ -26,6 +29,7 @@ import { AdminView } from './views/AdminView.jsx';
 import { ProfilesView } from './views/ProfilesView.jsx';
 import { ReportsView } from './views/ReportsView.jsx';
 import { FleetMapView } from './views/FleetMapView.jsx';
+import { SettingsView } from './views/SettingsView.jsx';
 
 import { useDeviceStream } from './hooks/useDeviceStream.js';
 import { MetricCard } from './components/MetricCard.jsx';
@@ -51,6 +55,10 @@ function DashboardContent() {
   const { userProfile, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [theme, setTheme] = useState(() => localStorage.getItem('coldchain_theme') === 'light' ? 'light' : 'dark');
+  const reducedMotion = useReducedMotion();
+  useEffect(() => { localStorage.setItem('coldchain_theme', theme); }, [theme]);
 
   // Device selection
   const [deviceId, setDeviceId] = useState(() => {
@@ -188,36 +196,13 @@ function DashboardContent() {
       case 'reports':
         return <ReportsView activeDeviceId={deviceId} />;
       case 'settings':
-        return (
-          <div className="bg-[#1E1E1E] border border-[#333333] rounded-xl p-6 space-y-4 max-w-xl">
-            <h3 className="text-base font-bold text-[#F5F5F5]">Organization &amp; Node Settings</h3>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block text-[#A3A3A3] font-semibold mb-1">Active Organization</label>
-                <input
-                  type="text"
-                  disabled
-                  value={userProfile?.active_organization?.org_name || 'Apex Pharma & Cold Logistics'}
-                  className="w-full bg-[#242424] border border-[#333333] rounded-lg p-2.5 text-[#F5F5F5]"
-                />
-              </div>
-              <div>
-                <label className="block text-[#A3A3A3] font-semibold mb-1">Kinetics Model</label>
-                <input
-                  type="text"
-                  disabled
-                  value="Arrhenius Physical Kinetics (Ea / R · T)"
-                  className="w-full bg-[#242424] border border-[#333333] rounded-lg p-2.5 text-[#F5F5F5]"
-                />
-              </div>
-            </div>
-          </div>
-        );
+        return <SettingsView userProfile={userProfile} />;
       case 'node':
       case 'iot':
       default:
         return (
           <div className="space-y-6">
+            <TelemetryPanel reading={latest} shelfLife={shelfLife} readings={readings} online={online} />
             {activeAlert && (
               <AlertBanner alert={activeAlert} startedAt={activeAlert.started_at} />
             )}
@@ -326,16 +311,17 @@ function DashboardContent() {
   };
 
   return (
-    <div className="forensics-shell flex h-screen overflow-hidden">
+    <div className="forensics-shell flex h-screen overflow-hidden" data-theme={theme}>
       {/* Platform Sidebar */}
-      <Sidebar
+      <div className="glass-desktop-sidebar"><Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         userProfile={userProfile}
         onLogout={logout}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-      />
+      /></div>
+      <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)}><Sidebar activeTab={activeTab} onSelectTab={tab => { setActiveTab(tab); setDrawerOpen(false); }} userProfile={userProfile} onLogout={logout} collapsed={false} /></MobileDrawer>
 
       {/* Main Container */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -343,7 +329,7 @@ function DashboardContent() {
         <header className="forensics-topbar h-14 border-b px-5 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              onClick={() => window.matchMedia('(max-width: 767px)').matches ? setDrawerOpen(true) : setSidebarCollapsed(!sidebarCollapsed)}
               aria-label={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
               aria-expanded={!sidebarCollapsed}
               className="p-1.5 rounded-lg text-[#A3A3A3] hover:text-[#F5F5F5] hover:bg-[#242424] transition-colors"
@@ -357,6 +343,7 @@ function DashboardContent() {
 
           {/* Right Header Status Bar */}
           <div className="flex items-center gap-3">
+            <ShellControls theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onAlerts={() => setActiveTab('alerts')} alertCount={alerts.filter(a => !a.ended_at).length} />
             {/* Device selector */}
             <div className="flex items-center gap-2">
               <input
@@ -442,7 +429,7 @@ function DashboardContent() {
         {/* Scrollable Main Content */}
         <main className="flex-1 overflow-y-auto p-5 lg:p-6">
           <div className="max-w-[1600px] w-full mx-auto space-y-6">
-            {renderActiveView()}
+            <AnimatePresence mode="wait"><motion.div key={activeTab} initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reducedMotion ? undefined : { opacity: 0, y: -6 }} transition={{ duration: .2 }}>{renderActiveView()}</motion.div></AnimatePresence>
           </div>
         </main>
       </div>

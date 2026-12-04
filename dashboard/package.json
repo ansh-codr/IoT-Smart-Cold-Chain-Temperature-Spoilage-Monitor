@@ -7,12 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "typecheck": "tsc --noEmit --allowJs --checkJs false --jsx react-jsx --module esnext --moduleResolution bundler --target es2022 --skipLibCheck src/main.jsx",
     "preview": "vite preview",
     "test": "vitest run"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "firebase": "^13.1.0",
+    "framer-motion": "^15.0.0",
     "lucide-react": "^1.64.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -24,6 +26,7 @@
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "oxlint": "^1.81.0",
+    "typescript": "^7.0.2",
     "vite": "^8.3.0",
     "vitest": "^3.2.7"
   }
