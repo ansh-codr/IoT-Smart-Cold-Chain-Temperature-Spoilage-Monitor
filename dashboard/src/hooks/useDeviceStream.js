@@ -39,6 +39,14 @@ export function useDeviceStream(deviceId) {
       if (!mountedRef.current) return;
       setStatus(data);
       setActiveAlert(data.active_alert ?? null);
+      if (data.latest_reading) {
+        const latestNorm = normalizeReading(data.latest_reading);
+        setReadings(prev => {
+          if (prev.length > 0 && prev[prev.length - 1].seq === latestNorm.seq) return prev;
+          const next = [...prev, latestNorm];
+          return next.length > MAX_HISTORY ? next.slice(-MAX_HISTORY) : next;
+        });
+      }
       setConnState('live');
     } catch (_) { /* ignore */ }
   }, [deviceId]);
@@ -157,9 +165,7 @@ export function useDeviceStream(deviceId) {
         fallbackTimer = setInterval(() => {
           if (!mountedRef.current) return;
           fetchInitialStatus();
-          fetchInitialReadings();
-          fetchAlerts();
-        }, 3000);
+        }, 5000);
       };
 
       const unsubDevice = onSnapshot(
