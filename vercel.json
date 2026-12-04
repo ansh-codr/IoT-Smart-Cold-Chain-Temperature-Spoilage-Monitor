@@ -3,7 +3,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dashboard/dist",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/api/readings", "destination": "/api/readings" },
+    { "source": "/api/status", "destination": "/api/status" },
+    { "source": "/api/cron/offline", "destination": "/api/cron/offline" },
+    { "source": "/api/telegram/webhook", "destination": "/api/telegram/webhook" },
+    { "source": "/api/(.*)", "destination": "/api/router" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "crons": [
