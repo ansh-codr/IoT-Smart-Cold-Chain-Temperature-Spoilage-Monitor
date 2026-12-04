@@ -43,7 +43,8 @@ ColdChain IQ runs serverless in production:
    - `VITE_FIREBASE_MESSAGING_SENDER_ID`
    - `VITE_FIREBASE_APP_ID`
    - `VITE_API_BASE` (leave empty for same-origin `/api`)
-3. Deploy the project. Vercel automatically builds `dashboard/` (`dashboard/dist`), exposes `/api/*` serverless functions, and registers the 1-minute Vercel Cron job at `/api/cron/offline` (secured via `Authorization: Bearer <CRON_SECRET>`).
+3. Deploy the project. Vercel automatically builds `dashboard/` (`dashboard/dist`), exposes `/api/*` serverless functions, and registers the daily Vercel Cron job at `/api/cron/offline` (secured via `Authorization: Bearer <CRON_SECRET>`).
+   - *Note for Vercel Hobby (free) plan*: Vercel Hobby limits built-in Cron to once per day (`0 0 * * *`). For 1-minute offline detection on the free plan, create a free 1-minute HTTP monitor on `cron-job.org` (or GitHub Actions) calling `GET https://<YOUR-VERCEL-DOMAIN>/api/cron/offline` with header `Authorization: Bearer <CRON_SECRET>`.
 
 ---
 
