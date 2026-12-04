@@ -30,11 +30,13 @@ const MIGRATIONS_DIR = path.resolve(__dirname, 'migrations');
 async function migrate() {
   // Use a single dedicated connection for migration — not the pool — so we
   // connect without specifying a database (DB doesn't exist yet on first run).
+  const useSsl = String(process.env.DB_SSL || '').toLowerCase() === 'true';
   const conn = await mysql.createConnection({
     host:               process.env.DB_HOST     ?? 'localhost',
     port:               parseInt(process.env.DB_PORT ?? '3306', 10),
     user:               process.env.DB_USER     ?? 'root',
     password:           process.env.DB_PASSWORD ?? '',
+    ...(useSsl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
     // multipleStatements required to run CREATE DATABASE + USE + CREATE TABLE
     // all in one query() call. Safe here because the SQL comes from a trusted
     // local file, not user input.

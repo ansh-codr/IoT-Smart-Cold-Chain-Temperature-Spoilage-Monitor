@@ -39,9 +39,9 @@ export async function requireAuth(req, res, next) {
       email = req.headers['x-dev-email'];
       uid = `dev-uid-${email}`;
       displayName = req.headers['x-dev-name'] || email.split('@')[0];
-    } else if (process.env.NODE_ENV !== 'production' && !isConfigured) {
-      // Safe default for zero-config local testing
-      email = 'admin@coldchainiq.com';
+    } else if (process.env.DISABLE_AUTH === 'true' || (process.env.NODE_ENV !== 'production' && !isConfigured)) {
+      // Open operator mode (when Firebase Auth is disabled) or zero-config local dev
+      email = req.headers['x-dev-email'] || 'admin@coldchainiq.com';
       uid = 'dev-uid-admin';
       displayName = 'ColdChain Admin';
     } else {

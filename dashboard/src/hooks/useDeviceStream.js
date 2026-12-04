@@ -15,7 +15,7 @@ import { apiUrl } from '../utils/api.js';
 const MAX_HISTORY = 200;
 const INITIAL_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30000;
-const USE_FIRESTORE_REALTIME = Boolean(import.meta.env.VITE_FIREBASE_API_KEY);
+const USE_FIRESTORE_REALTIME = Boolean(import.meta.env.VITE_FIREBASE_API_KEY) && import.meta.env.VITE_DISABLE_AUTH !== 'true';
 
 export function useDeviceStream(deviceId) {
   const [readings, setReadings] = useState([]);

@@ -6,6 +6,7 @@ export function AuthGate({ children }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  if (import.meta.env.VITE_DISABLE_AUTH === 'true') return children;
   if (loading) return <main className="p-8">Checking your session…</main>;
   if (currentUser) return children;
   async function submit(event) {

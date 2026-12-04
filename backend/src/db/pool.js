@@ -11,6 +11,8 @@
 
 import mysql from 'mysql2/promise';
 
+const useSsl = String(process.env.DB_SSL || '').toLowerCase() === 'true';
+
 // Read connection config from environment (populated by dotenv in server.js)
 const pool = mysql.createPool({
   host:               process.env.DB_HOST     ?? '127.0.0.1',
@@ -18,6 +20,7 @@ const pool = mysql.createPool({
   user:               process.env.DB_USER     ?? 'root',
   password:           process.env.DB_PASSWORD ?? '',
   database:           process.env.DB_NAME     ?? 'coldchain',
+  ...(useSsl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
   // Keep connections alive so ESP32 bursts don't exhaust the pool
   connectionLimit:    10,
   // Automatically reconnect if a connection is lost mid-session
