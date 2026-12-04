@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { PublicRouter } from './components/public/PublicRouter.jsx';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ShellControls, MobileDrawer } from './components/glass/ShellControls.jsx';
 import { TelemetryPanel } from './components/glass/TelemetryPanel.jsx';
@@ -440,7 +441,7 @@ function DashboardContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <DashboardContent />
+      <PublicRouter><DashboardContent /></PublicRouter>
     </AuthProvider>
   );
 }

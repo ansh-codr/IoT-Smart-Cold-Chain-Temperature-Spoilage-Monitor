@@ -76,3 +76,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: .0
 .forensics-shell main h2 { font-size:clamp(1.45rem,2vw,2rem); }
 .forensics-shell main h3 { letter-spacing:.04em; }
 @media (prefers-reduced-motion:reduce) { .forensics-shell main { scroll-behavior:auto } .forensics-shell main .space-y-6 > * { animation:none!important } }
+
+/* Midnight Emerald: a cold-chain-inspired glass palette. */
+.forensics-shell[data-theme='dark'] { --ink:#071d16;--ink-raised:#0e3b2e;--ink-panel:#174d38;--ink-line:#2e7d5b;--bone:#e7fff3;--muted:#b8d9c9;--ember:#5ebe97;--magenta:#ff8d85;--acid:#b8f2d5;--glass-fill:rgba(14,59,46,.58);--glass-border:rgba(184,242,213,.22);--glass-text:#e7fff3;--glass-muted:#b8d9c9;background:radial-gradient(ellipse at 85% 0%,#174d38,#071d16 55%,#04130e); }
+.forensics-shell[data-theme='dark'] .forensics-sidebar,.forensics-shell[data-theme='dark'] .forensics-topbar { background:rgba(7,29,22,.82); }
+.forensics-shell[data-theme='dark'] main [class*="bg-[#1E1E1E]"] { background:rgba(14,59,46,.65);border-color:rgba(184,242,213,.2); }
+.forensics-shell[data-theme='dark'] .glass-hero { background:linear-gradient(115deg,rgba(14,59,46,.82),rgba(7,29,22,.8)); }
+.forensics-shell[data-theme='dark'] .glass-temperature,.forensics-shell[data-theme='dark'] .glass-hero .specimen { background:rgba(7,29,22,.78); }
+.forensics-shell[data-theme='dark'] .glass-hero__ambient span:nth-child(1),.forensics-shell[data-theme='dark'] .glass-hero__ambient span:nth-child(2) { background:#2e7d5b; }
