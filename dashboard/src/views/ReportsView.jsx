@@ -17,7 +17,7 @@ import { apiUrl } from '../utils/api.js';
 
 export function ReportsView({ activeDeviceId = 'node-03' }) {
   const [selectedDevice, setSelectedDevice] = useState(activeDeviceId);
-  const [devices, setDevices] = useState(['node-03', 'node-01', 'node-02']);
+  const [devices, setDevices] = useState([activeDeviceId || 'node-03']);
   const [reportData, setReportData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);

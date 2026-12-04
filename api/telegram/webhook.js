@@ -25,15 +25,29 @@ async function resolveDeviceId(arg) {
     if (/^\d+$/.test(clean)) return `node-${clean.padStart(2, '0')}`;
     return clean;
   }
-  const snap = await db.collection('devices').orderBy('last_ts', 'desc').limit(1).get();
+  const snap = await db.collection('devices').orderBy('last_received_at', 'desc').limit(1).get();
   if (!snap.empty) return snap.docs[0].data().device_id || snap.docs[0].id;
   return 'node-03';
 }
 
-async function getDeviceButtons(prefix = 'status') {
+async function getDeviceButtons(prefix = 'status', devId = 'node-03') {
   const snap = await db.collection('devices').get();
-  if (snap.empty) return null;
   const deviceIds = snap.docs.map(d => d.data().device_id || d.id).sort();
+  if (deviceIds.length <= 1) {
+    const target = deviceIds[0] || devId;
+    return {
+      inline_keyboard: [
+        [
+          { text: '🔄 Refresh Status', callback_data: `status:${target}` },
+          { text: '📄 Get Report', callback_data: `report:${target}` },
+        ],
+        [
+          { text: '🚨 Sound Alarm', callback_data: `buzz:${target}` },
+          { text: '🔕 Silence Alarm', callback_data: `silence:${target}` },
+        ],
+      ],
+    };
+  }
   const buttons = deviceIds.map(id => ({ text: `📦 ${id}`, callback_data: `${prefix}:${id}` }));
   const rows = [];
   for (let i = 0; i < buttons.length; i += 3) rows.push(buttons.slice(i, i + 3));
@@ -47,7 +61,8 @@ async function executeStatus(chatId, devId) {
   const data = doc.data();
   const profile = data.product_profile || (await getProfileById(db, data.profile_id || 'dairy'));
   const latestReading = data.latest_reading || null;
-  const online = data.last_ts ? now() - Number(data.last_ts) <= ONLINE_THRESHOLD_S : false;
+  const lastSeen = Math.max(Number(data.last_received_at || 0), Number(data.last_ts || 0));
+  const online = lastSeen > 0 ? now() - lastSeen <= ONLINE_THRESHOLD_S : false;
 
   let shelfLife = data.shelf_life || null;
   if (!shelfLife && profile && data.consumed_life_hours != null) {
@@ -67,7 +82,7 @@ async function executeStatus(chatId, devId) {
     spoilage_risk: spoilageRisk,
     active_alert: data.active_alert || null,
   });
-  const keyboard = await getDeviceButtons('status');
+  const keyboard = await getDeviceButtons('status', devId);
   return sendMessage(chatId, msg, 'Markdown', keyboard);
 }
 
@@ -104,7 +119,7 @@ async function executeReport(chatId, devId) {
     excursions,
   };
   const summary = formatReportSummary(devId, { profile, stats, count: readings.length });
-  const keyboard = await getDeviceButtons('report');
+  const keyboard = await getDeviceButtons('report', devId);
 
   await sendMessage(chatId, summary, 'Markdown', keyboard);
   const csvContent = generateReadingsCsv(readings);
