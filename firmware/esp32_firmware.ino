@@ -260,16 +260,22 @@ void readAndSend() {
 
 bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
                  float humidity, int vocRaw, int seq, bool buffered) {
+  unsigned long t0 = millis();
+  WiFiClientSecure client;
+  client.setCACert(ROOT_CA_CERT);
+  client.setTimeout(15);
+
   HTTPClient http;
-  if (!http.begin(secureClient, SERVER_URL)) {
+  http.useHTTP10(true);
+  http.setReuse(false);
+  http.setTimeout(15000);
+  if (!http.begin(client, SERVER_URL)) {
     Serial.println("[HTTPS] Failed to initialize client");
     return false;
   }
-  http.useHTTP10(true);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Key", DEVICE_KEY);
-  http.setReuse(false);
-  http.setTimeout(15000);
+  http.addHeader("Connection", "close");
 
   StaticJsonDocument<384> doc;
   doc["device_id"] = DEVICE_ID;
@@ -286,8 +292,9 @@ bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
   serializeJson(doc, body);
 
   int httpCode = http.POST(body);
-  String response = http.getString();
+  String response = (httpCode > 0) ? http.getString() : "";
   http.end();
+  client.stop();
 
   if (httpCode == 200 || httpCode == 201) {
     StaticJsonDocument<256> respDoc;
@@ -296,26 +303,32 @@ bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
         buzzerActive = respDoc["buzzer_active"].as<bool>();
       }
     }
-    Serial.printf("[HTTPS] POST OK (%d) seq=%d buzzer=%s\n",
-                  httpCode, seq, buzzerActive ? "ON" : "OFF");
+    Serial.printf("[HTTPS] POST OK (%d) seq=%d buzzer=%s (%lums)\n",
+                  httpCode, seq, buzzerActive ? "ON" : "OFF", millis() - t0);
     return true;
   }
 
-  Serial.printf("[HTTPS] POST FAIL (%d): %s\n", httpCode, response.c_str());
-  secureClient.stop();
+  Serial.printf("[HTTPS] POST FAIL (%d: %s) (%lums): %s\n",
+                httpCode, http.errorToString(httpCode).c_str(), millis() - t0, response.c_str());
   return false;
 }
 
 int sendBatch(Reading* readings, int count) {
+  unsigned long t0 = millis();
+  WiFiClientSecure client;
+  client.setCACert(ROOT_CA_CERT);
+  client.setTimeout(20);
+
   HTTPClient http;
-  if (!http.begin(secureClient, SERVER_URL)) {
-    return 0;
-  }
   http.useHTTP10(true);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-Device-Key", DEVICE_KEY);
   http.setReuse(false);
   http.setTimeout(20000);
+  if (!http.begin(client, SERVER_URL)) {
+    return 0;
+  }
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
+  http.addHeader("Connection", "close");
 
   DynamicJsonDocument doc(384 * count + 64);
   JsonArray arr = doc.to<JsonArray>();
@@ -338,13 +351,15 @@ int sendBatch(Reading* readings, int count) {
 
   int httpCode = http.POST(body);
   http.end();
+  client.stop();
 
   if (httpCode == 200 || httpCode == 201) {
-    Serial.printf("[HTTPS] Batch OK (%d) — sent %d buffered readings\n", httpCode, count);
+    Serial.printf("[HTTPS] Batch OK (%d) — sent %d buffered readings (%lums)\n",
+                  httpCode, count, millis() - t0);
     return count;
   }
-  Serial.printf("[HTTPS] Batch FAIL (%d)\n", httpCode);
-  secureClient.stop();
+  Serial.printf("[HTTPS] Batch FAIL (%d: %s) (%lums)\n",
+                httpCode, http.errorToString(httpCode).c_str(), millis() - t0);
   return 0;
 }
 
