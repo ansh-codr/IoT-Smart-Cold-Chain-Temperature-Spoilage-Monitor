@@ -13,6 +13,7 @@ import {
   Activity,
   Layers
 } from 'lucide-react';
+import { apiUrl } from '../utils/api.js';
 
 export function ReportsView({ activeDeviceId = 'node-03' }) {
   const [selectedDevice, setSelectedDevice] = useState(activeDeviceId);
@@ -29,8 +30,8 @@ export function ReportsView({ activeDeviceId = 'node-03' }) {
     setLoading(true);
     try {
       const [repRes, devRes] = await Promise.all([
-        fetch(`/api/report?device_id=${devId}&format=json`).then(r => r.json()),
-        fetch('/api/overview').then(r => r.json()).catch(() => ({}))
+        fetch(apiUrl(`/api/report?device_id=${devId}&format=json`)).then(r => r.json()),
+        fetch(apiUrl('/api/overview')).then(r => r.json()).catch(() => ({}))
       ]);
 
       if (devRes.devices) {
@@ -84,7 +85,7 @@ export function ReportsView({ activeDeviceId = 'node-03' }) {
   }, [selectedDevice]);
 
   const handleDownloadCsv = () => {
-    window.location.href = `/api/report?device_id=${selectedDevice}&format=csv`;
+    window.location.href = apiUrl(`/api/report?device_id=${selectedDevice}&format=csv`);
   };
 
   const handlePrintPdf = () => {

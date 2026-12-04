@@ -1,53 +1,43 @@
-# Firmware — ESP32 Arduino C++
-**Scaffold only. Implementation deferred to the firmware phase.**
+# ESP32 ColdChain IQ Firmware Setup
 
-## Hardware
+## Hardware Wiring
 
-| Component | Role | Notes |
+| Component | ESP32 Pin | Notes |
 |---|---|---|
-| ESP32 (any variant) | MCU + WiFi | Dual-core, 240 MHz |
-| DS18B20 | Temperature | 1-Wire protocol, ±0.5°C accuracy |
-| DHT22 | Temperature + Humidity | Single-wire protocol, ±0.5°C / ±2% RH |
-| MQ-135 | VOC gas (indicative) | Requires 24h warm-up; output is raw ADC |
+| DS18B20 | GPIO 14 | 1-Wire data with 4.7kΩ pull-up resistor to 3.3V |
+| DHT22 | GPIO 27 | Ambient temperature + humidity |
+| MQ-135 | GPIO 34 | Analog VOC gas ADC (12-bit, 0–4095) |
+| Active Buzzer | GPIO 25 | Red wire → GPIO 25, Black wire → GND |
 
-## Configuration (`config.h`)
+## Required Arduino Libraries
 
-The firmware agent must create `firmware/src/config.h` with at least:
+Install via **Arduino IDE → Library Manager**:
+- `OneWire` (Paul Stoffregen)
+- `DallasTemperature` (Miles Burton)
+- `DHT sensor library` + `Adafruit Unified Sensor` (Adafruit)
+- `ArduinoJson` (Benoit Blanchon)
+- `NTPClient` (Fabrice Weinberg)
 
-```cpp
-// Backend server URL — set to the laptop's LAN IP
-#define SERVER_URL "http://192.168.1.100:3000/api/readings"
+Board package: **esp32** by Espressif Systems (`ESP32 Dev Module`).
 
-// Unique identifier for this sensor node
-// Must match a device_id registered in the backend DB
-#define DEVICE_ID "esp32-001"
+## Production HTTPS Configuration (`firmware/esp32_firmware.ino`)
 
-// WiFi credentials
-#define WIFI_SSID "YourSSID"
-#define WIFI_PASS "YourPassword"
+1. Open `firmware/esp32_firmware.ino`.
+2. Update your Wi-Fi credentials:
+   ```cpp
+   const char* WIFI_SSID = "YOUR_WIFI_SSID";
+   const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
+   ```
+3. Update `SERVER_URL` with your deployed Vercel domain:
+   ```cpp
+   const char* SERVER_URL = "https://YOUR-VERCEL-DOMAIN.vercel.app/api/readings";
+   ```
+4. Set `DEVICE_ID` (e.g. `"node-03"`).
+5. Flash to the ESP32 and open Serial Monitor at `115200` baud.
 
-// Sensor reading interval in milliseconds
-#define READING_INTERVAL_MS 30000
+## TLS Security & Offline Resilience
 
-// Maximum readings to buffer offline (SPIFFS or EEPROM)
-#define OFFLINE_BUFFER_SIZE 200
-```
-
-## Behaviour Spec (for the firmware agent)
-
-1. Connect to WiFi on boot; retry every 5 s on failure.
-2. Read DS18B20 and DHT22 every `READING_INTERVAL_MS` milliseconds; also sample MQ-135 ADC.
-3. POST to `SERVER_URL` (single reading or batch if reconnecting after offline).
-4. Sequence number (`seq`) is incremented and persisted to NVS / EEPROM so it survives resets.
-5. If WiFi is unavailable, buffer readings up to `OFFLINE_BUFFER_SIZE`; on reconnect, send as batch with `buffered: true`.
-6. The `ts` field should be NTP-synced Unix seconds. If NTP unavailable, use millis()-derived offset with a `buffered` flag.
-
-## Library Dependencies (to be confirmed by firmware agent)
-
-- `OneWire` + `DallasTemperature` — DS18B20
-- `DHT` (Adafruit) — DHT22
-- `WiFi` (built-in ESP32) — WiFi
-- `HTTPClient` (built-in ESP32) — HTTP POST
-- `ArduinoJson` — JSON serialisation
-- `NTPClient` + `WiFiUDP` — time synchronisation
-- `Preferences` (ESP-IDF NVS) — persistent seq counter
+- Uses `WiFiClientSecure` with `setCACert(ROOT_CA_CERT)` (ISRG Root X1) for full TLS certificate verification. `setInsecure()` is never used.
+- NTP synchronizes UTC Unix timestamps on boot and every hour (`timeClient` offset `0`).
+- Sequence numbers (`seq`) are persisted to NVS flash via `Preferences` so resets never duplicate or drop sequence tracking.
+- If Wi-Fi drops, up to 50 readings are queued in the ring buffer and flushed as a batch (`buffered: true`) upon reconnection.

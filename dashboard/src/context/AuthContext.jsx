@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { auth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from '../config/firebase.js';
+import { apiUrl } from '../utils/api.js';
 
 const AuthContext = createContext(null);
 
@@ -21,7 +22,7 @@ export function AuthProvider({ children }) {
         headers['x-dev-name'] = 'Platform Administrator';
       }
 
-      const res = await fetch('/api/auth/me', { headers });
+      const res = await fetch(apiUrl('/api/auth/me'), { headers });
       if (res.ok) {
         const data = await res.json();
         setUserProfile(data);

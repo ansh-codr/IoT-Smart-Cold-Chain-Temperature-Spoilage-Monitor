@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldAlert, Users, Building2, Activity, UserCheck, UserX } from 'lucide-react';
+import { apiUrl } from '../utils/api.js';
 
 export function AdminView() {
   const [data, setData] = useState(null);
@@ -8,8 +9,8 @@ export function AdminView() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/admin/overview').then(r => r.json()),
-      fetch('/api/admin/users').then(r => r.json())
+      fetch(apiUrl('/api/admin/overview')).then(r => r.json()),
+      fetch(apiUrl('/api/admin/users')).then(r => r.json())
     ]).then(([ovData, userData]) => {
       setData(ovData.platform);
       setUsers(userData.users || []);

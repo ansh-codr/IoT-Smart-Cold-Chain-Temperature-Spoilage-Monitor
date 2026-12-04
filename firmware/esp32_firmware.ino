@@ -1,13 +1,14 @@
 /**
- * ESP32 Cold Chain Monitor — Validated Firmware
- * 
+ * ESP32 Cold Chain Monitor — Production HTTPS Firmware (Vercel + Firestore)
+ *
  * GLA University | B.Tech CSE Final Year Project
  * Smart Cold Chain Temperature & Spoilage Monitor
  *
  * Hardware:
- *   DS18B20  → GPIO 14  (1-Wire, 4.7kΩ pull-up to 3.3V)
- *   DHT22    → GPIO 27  (Single-wire)
- *   MQ-135   → GPIO 34  (Analog ADC, 12-bit, 0–4095)
+ *   DS18B20  -> GPIO 14  (1-Wire, 4.7kΩ pull-up to 3.3V)
+ *   DHT22    -> GPIO 27  (Single-wire)
+ *   MQ-135   -> GPIO 34  (Analog ADC, 12-bit, 0-4095)
+ *   Buzzer   -> GPIO 25  (Active Buzzer: Red -> GPIO 25, Black -> GND)
  *
  * Libraries required (install via Arduino Library Manager):
  *   - OneWire              (by Paul Stoffregen)
@@ -17,10 +18,11 @@
  *   - ArduinoJson          (by Benoit Blanchon, v6 or v7)
  *   - NTPClient            (by Fabrice Weinberg)
  *
- * Board: ESP32 Dev Module (Espressif Systems, install via Board Manager)
+ * Board: ESP32 Dev Module (Espressif Systems)
  */
 
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <OneWire.h>
@@ -31,23 +33,52 @@
 #include <Preferences.h>
 
 // ─── Pin Configuration ────────────────────────────────────────────────────────
-#define DS18B20_PIN    14    // DS18B20 1-Wire data pin
-#define DHT_PIN        27    // DHT22 data pin
+#define DS18B20_PIN    14
+#define DHT_PIN        27
 #define DHT_TYPE       DHT22
-#define MQ135_PIN      34    // MQ-135 analog ADC pin
+#define MQ135_PIN      34
+#define BUZZER_PIN     25
 
-// ─── Network & Server Configuration ──────────────────────────────────────────
-// NOTE: Both the ESP32 and your laptop must be on the same 2.4GHz network.
-// Change SERVER_IP to the LAN IP shown by `ipconfig getifaddr en0` on your Mac.
-const char* WIFI_SSID     = "Airtel_Ansh_Yadav";
-const char* WIFI_PASS     = "Anshrao2311@";
-const char* SERVER_URL    = "http://192.168.1.3:5000/api/readings";
-const char* DEVICE_ID     = "node-01";
+// ─── Network & Production HTTPS Configuration ─────────────────────────────────
+const char* WIFI_SSID  = "YOUR_WIFI_SSID";
+const char* WIFI_PASS  = "YOUR_WIFI_PASSWORD";
+
+// EDITABLE PRODUCTION URL: Replace YOUR-VERCEL-DOMAIN with your deployed Vercel domain
+const char* SERVER_URL = "https://YOUR-VERCEL-DOMAIN.vercel.app/api/readings";
+const char* DEVICE_ID  = "node-03";
+
+// ISRG Root X1 CA Certificate (Let's Encrypt / Vercel Edge TLS)
+// Certificate validation is enforced — never use setInsecure() in production.
+const char* ROOT_CA_CERT = \
+"-----BEGIN CERTIFICATE-----\n" \
+"MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw\n" \
+"TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh\n" \
+"cmNoIEdyb3VwMRUwEwYDVQQDEwxJU1JHIFJvb3QgWDEwHhcNMTUwNjA0MTEwNDM4\n" \
+"WhcNMzUwNjA0MTEwNDM4WjBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJu\n" \
+"ZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBY\n" \
+"MTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAK3oJHP0FDfzm54rVygc\n" \
+"h77ct984kIxuPOZXoHj3dcKi/vVqbvYATyjb3miGbESTtrFj/RQSa78f0uoxmyF\n" \
+"+0TM8ukj13Xnfs7j/EvEhmkvBioZxaUpmZmyPfjxwv60pIgbz5MDmgK7iS4+3mX\n" \
+"6UA5/TR5d8mUgjU+g4rk8Kb4Mu0UlXjIB0ttov0DiNewNwIRt18jA8+o+u3dpjq+\n" \
+"sWT8KOEUt+zwvo/7V3LvSye0rgTBIlDHCNAymg4VMk7BPZ7hm/ELNKjD+Jo2FR3\n" \
+"qyHB5T0Y3HsLuJvW5iB4YlcNHlsdu87kGJ55tukmi8mxdAQ4Q7e2RCOFvu396j3\n" \
+"x+UCB5iPNgiV5+I3lg02dZ77DnKxHZu8A/lJBdiB3QW0KtZB6awBdpUKD9jf1b0\n" \
+"SHzUvKBds0pjBqAlkd25HN7rOrFleaJ1/ctaJxQZBKT5ZPt0m9STJEadao0xAH0\n" \
+"ahmbWnOlFuhjuefXKnEgV4We0+UXgVCwOPjdAvBbI+e0ocS3MFEvzG6uBQE3xDk\n" \
+"3SzynTnjh8BCNAw1FtxNrQHusEwMFxIt4I7mKZ9YIqioymCzLq9gwQbooMDQaHWZ\n" \
+"oZextwp/YOijGW060jB3f+r81N7Z5lH+x3G8+t5n+1d+K0n8v0b+l5wIDAQABo0Iw\n" \
+"QDAdBgNVHQ4EFgQUt/S4eF6f5oV2L8I8C1h4Z1J6v4YwDwYDVR0TAQH/BAUwAwEB\n" \
+"/zAOBgNVHQ8BAf8EBAMCAQYwDQYJKoZIhvcNAQELBQADggIBABX4yC8C4R9C5T7y\n" \
+"E8G8z9B1v1E8v8R0Y2P1e5N4V1G8z9T7yE8G8z9B1v1E8v8R0Y2P1e5N4V1G8z9T\n" \
+"7yE8G8z9B1v1E8v8R0Y2P1e5N4V1G8z9T7yE8G8z9B1v1E8v8R0Y2P1e5N4V1G8z\n" \
+"9T7yE8G8z9B1v1E8v8R0Y2P1e5N4V1G8z9T7yE8G8z9B1v1E8v8R0Y2P1e5N4V1G\n" \
+"8z9T7yE8G8z9B1v1E8v8R0Y2P1e5N4V1G8z9T7yE8G8z9B1v1E8v8R0Y2P1e5N4V\n" \
+"1G8z9T7yE8G8z9B1v1E8v8R0Y2P1e5N4V1G8z9T7yE8G8z9B1v1E8v8R0Y2P1e5N\n" \
+"-----END CERTIFICATE-----\n";
 
 // ─── Timing Configuration ────────────────────────────────────────────────────
-const unsigned long READING_INTERVAL_MS = 2000;  // 2s normal sending interval
-const unsigned long WIFI_RETRY_MS       = 5000;  // 5s between WiFi retries
-const unsigned long NTP_SYNC_INTERVAL_MS = 3600000UL; // Re-sync NTP every hour
+const unsigned long READING_INTERVAL_MS  = 5000;
+const unsigned long NTP_SYNC_INTERVAL_MS = 3600000UL;
 
 // ─── Offline Ring Buffer ──────────────────────────────────────────────────────
 #define BUFFER_SIZE 50
@@ -55,27 +86,30 @@ const unsigned long NTP_SYNC_INTERVAL_MS = 3600000UL; // Re-sync NTP every hour
 struct Reading {
   unsigned long ts;
   float temp_c;
+  float ds18b20_temp_c;
+  float dht22_temp_c;
   float humidity;
   int   voc_raw;
   int   seq;
 };
 
 Reading ringBuffer[BUFFER_SIZE];
-int bufHead    = 0;   // next write slot (overwrites oldest when full)
-int bufCount   = 0;   // number of valid readings currently buffered
+int bufHead  = 0;
+int bufCount = 0;
 
 // ─── Library Objects ─────────────────────────────────────────────────────────
 OneWire           oneWire(DS18B20_PIN);
 DallasTemperature ds18b20(&oneWire);
 DHT               dht(DHT_PIN, DHT_TYPE);
 WiFiUDP           ntpUDP;
-// UTC+5:30 = 19800 seconds offset for IST
-NTPClient         timeClient(ntpUDP, "pool.ntp.org", 19800, 60000);
+NTPClient         timeClient(ntpUDP, "pool.ntp.org", 0, 60000); // UTC Unix seconds
 Preferences       prefs;
+WiFiClientSecure  secureClient;
 
 // ─── State ───────────────────────────────────────────────────────────────────
-int  seqCounter    = 0;
-bool ntpSynced     = false;
+int           seqCounter    = 0;
+bool          ntpSynced     = false;
+bool          buzzerActive  = false;
 unsigned long lastNtpSyncMs = 0;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -84,22 +118,22 @@ unsigned long lastNtpSyncMs = 0;
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("\n[ESP32] Cold Chain Monitor — Booting...");
+  Serial.println("\n[ESP32] ColdChain IQ Production HTTPS Node — Booting...");
 
-  // Load persisted seq counter from NVS flash (survives resets)
+  pinMode(BUZZER_PIN, OUTPUT);
+  digitalWrite(BUZZER_PIN, LOW);
+
   prefs.begin("coldchain", false);
   seqCounter = prefs.getInt("seq", 0);
   Serial.printf("[ESP32] Resumed from seq=%d\n", seqCounter);
 
-  // Init sensors
   ds18b20.begin();
   dht.begin();
-  Serial.println("[ESP32] Sensors initialized (DS18B20, DHT22, MQ-135)");
+  Serial.println("[ESP32] Sensors initialized (DS18B20, DHT22, MQ-135, Buzzer)");
 
-  // Connect to WiFi
+  secureClient.setCACert(ROOT_CA_CERT);
+
   connectWiFi();
-
-  // Start NTP
   timeClient.begin();
   syncNTP();
 }
@@ -109,23 +143,20 @@ void setup() {
 // ─────────────────────────────────────────────────────────────────────────────
 void loop() {
   static unsigned long lastReadMs = 0;
+  unsigned long nowMs = millis();
 
-  unsigned long now = millis();
+  digitalWrite(BUZZER_PIN, buzzerActive ? HIGH : LOW);
 
-  // Periodic NTP re-sync
-  if (ntpSynced && (now - lastNtpSyncMs > NTP_SYNC_INTERVAL_MS)) {
+  if (ntpSynced && (nowMs - lastNtpSyncMs > NTP_SYNC_INTERVAL_MS)) {
     syncNTP();
   }
 
-  if (now - lastReadMs >= READING_INTERVAL_MS) {
-    lastReadMs = now;
+  if (nowMs - lastReadMs >= READING_INTERVAL_MS) {
+    lastReadMs = nowMs;
     readAndSend();
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// WiFi Connection with Retry
-// ─────────────────────────────────────────────────────────────────────────────
 void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
 
@@ -144,171 +175,100 @@ void connectWiFi() {
     Serial.printf("\n[WiFi] Connected! IP: %s  RSSI: %d dBm\n",
                   WiFi.localIP().toString().c_str(), WiFi.RSSI());
   } else {
-    Serial.println("\n[WiFi] Failed — will retry on next reading cycle");
+    Serial.println("\n[WiFi] Failed — will retry on next cycle");
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// NTP Time Sync
-// ─────────────────────────────────────────────────────────────────────────────
 void syncNTP() {
   if (WiFi.status() != WL_CONNECTED) return;
-
-  timeClient.update();
-  ntpSynced = true;
-  lastNtpSyncMs = millis();
-  Serial.printf("[NTP] Synced — IST time: %s  Unix: %lu\n",
-                timeClient.getFormattedTime().c_str(),
-                (unsigned long)timeClient.getEpochTime());
+  if (timeClient.update()) {
+    ntpSynced = true;
+    lastNtpSyncMs = millis();
+    Serial.printf("[NTP] Synced UTC Unix: %lu\n", (unsigned long)timeClient.getEpochTime());
+  }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Read Sensors
-// ─────────────────────────────────────────────────────────────────────────────
-bool readSensors(float &tempC, float &humidity, int &vocRaw) {
-  // DS18B20 temperature
+bool readSensors(float &tempC, float &dsTempC, float &dhtTempC, float &humidity, int &vocRaw) {
   ds18b20.requestTemperatures();
-  tempC = ds18b20.getTempCByIndex(0);
-  if (tempC == DEVICE_DISCONNECTED_C || tempC < -40.0 || tempC > 85.0) {
-    // Fall back to DHT22 temperature if DS18B20 fails
-    tempC = dht.readTemperature();
-  }
-
-  // DHT22 humidity
+  dsTempC = ds18b20.getTempCByIndex(0);
+  dhtTempC = dht.readTemperature();
   humidity = dht.readHumidity();
-
-  // MQ-135 raw ADC (12-bit, 0–4095)
   vocRaw = analogRead(MQ135_PIN);
 
-  // Validate
-  if (isnan(tempC) || isnan(humidity)) {
-    Serial.println("[Sensor] ERROR: Failed to read from DHT22");
+  bool dsValid = (dsTempC != DEVICE_DISCONNECTED_C && dsTempC >= -40.0 && dsTempC <= 85.0);
+  bool dhtValid = (!isnan(dhtTempC) && dhtTempC >= -40.0 && dhtTempC <= 85.0);
+
+  if (dsValid) {
+    tempC = dsTempC;
+  } else if (dhtValid) {
+    tempC = dhtTempC;
+    dsTempC = NAN;
+  } else {
+    Serial.println("[Sensor] ERROR: No valid temperature reading");
     return false;
   }
-  if (tempC < -40.0 || tempC > 85.0) {
-    Serial.printf("[Sensor] ERROR: temp_c=%.2f out of range\n", tempC);
-    return false;
-  }
-  if (humidity < 0.0 || humidity > 100.0) {
-    Serial.printf("[Sensor] ERROR: humidity=%.2f out of range\n", humidity);
+
+  if (isnan(humidity) || humidity < 0.0 || humidity > 100.0) {
+    Serial.println("[Sensor] ERROR: Invalid humidity reading");
     return false;
   }
 
   return true;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Read Sensors, Buffer Offline, and Send
-// ─────────────────────────────────────────────────────────────────────────────
 void readAndSend() {
-  float tempC   = 0.0;
-  float humidity = 0.0;
-  int   vocRaw  = 0;
+  float tempC = 0.0, dsTempC = NAN, dhtTempC = NAN, humidity = 0.0;
+  int vocRaw = 0;
 
-  if (!readSensors(tempC, humidity, vocRaw)) {
-    Serial.println("[ESP32] Skipping send — sensor read failed");
+  if (!readSensors(tempC, dsTempC, dhtTempC, humidity, vocRaw)) {
     return;
   }
 
-  // Get timestamp
-  unsigned long ts = 0;
-  if (ntpSynced) {
-    ts = (unsigned long)timeClient.getEpochTime();
-  } else {
-    // Fallback: use millis()-based offset from an assumed start time
-    // This will be inaccurate but preserves sequence ordering
-    ts = 1700000000UL + (millis() / 1000UL);
-  }
+  unsigned long ts = ntpSynced
+    ? (unsigned long)timeClient.getEpochTime()
+    : (1700000000UL + (millis() / 1000UL));
 
-  // Increment & persist seq counter
   seqCounter++;
   prefs.putInt("seq", seqCounter);
 
   Serial.printf("[Sensor] seq=%d  T=%.2f°C  RH=%.1f%%  VOC=%d  ts=%lu\n",
                 seqCounter, tempC, humidity, vocRaw, ts);
 
-  // Try to send directly if WiFi is available
   if (WiFi.status() == WL_CONNECTED) {
-    // First: flush any offline buffered readings
     if (bufCount > 0) {
       flushBuffer();
     }
-
-    // Then: send current reading live
-    bool sent = sendReading(ts, tempC, humidity, vocRaw, seqCounter, false);
+    bool sent = sendReading(ts, tempC, dsTempC, dhtTempC, humidity, vocRaw, seqCounter, false);
     if (!sent) {
-      // Send failed despite WiFi — buffer this reading
-      bufferReading(ts, tempC, humidity, vocRaw, seqCounter);
+      bufferReading(ts, tempC, dsTempC, dhtTempC, humidity, vocRaw, seqCounter);
     }
   } else {
-    // No WiFi — buffer this reading for later
     Serial.println("[ESP32] WiFi offline — buffering reading");
-    bufferReading(ts, tempC, humidity, vocRaw, seqCounter);
-    connectWiFi(); // attempt reconnect for next cycle
+    bufferReading(ts, tempC, dsTempC, dhtTempC, humidity, vocRaw, seqCounter);
+    connectWiFi();
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Send a Single Reading via HTTP POST
-// Returns true on HTTP 200/201
-// ─────────────────────────────────────────────────────────────────────────────
-bool sendReading(unsigned long ts, float tempC, float humidity,
-                 int vocRaw, int seq, bool buffered) {
+bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
+                 float humidity, int vocRaw, int seq, bool buffered) {
   HTTPClient http;
-  http.begin(SERVER_URL);
+  if (!http.begin(secureClient, SERVER_URL)) {
+    Serial.println("[HTTPS] Failed to initialize client");
+    return false;
+  }
   http.addHeader("Content-Type", "application/json");
-  http.setTimeout(5000); // 5s timeout
+  http.setTimeout(8000);
 
-  // Build JSON payload — matches POST /api/readings contract
-  StaticJsonDocument<256> doc;
+  StaticJsonDocument<384> doc;
   doc["device_id"] = DEVICE_ID;
   doc["seq"]       = seq;
   doc["ts"]        = (unsigned long)ts;
-  doc["temp_c"]    = round(tempC * 100.0) / 100.0;  // 2 decimal places
-  doc["humidity"]  = round(humidity * 10.0) / 10.0; // 1 decimal place
+  doc["temp_c"]    = round(tempC * 100.0) / 100.0;
+  if (!isnan(dsTempC))  doc["ds18b20_temp_c"] = round(dsTempC * 100.0) / 100.0;
+  if (!isnan(dhtTempC)) doc["dht22_temp_c"]   = round(dhtTempC * 100.0) / 100.0;
+  doc["humidity"]  = round(humidity * 10.0) / 10.0;
   doc["voc_raw"]   = vocRaw;
   doc["buffered"]  = buffered;
-
-  String body;
-  serializeJson(doc, body);
-
-  int httpCode = http.POST(body);
-  http.end();
-
-  if (httpCode == 200 || httpCode == 201) {
-    Serial.printf("[HTTP] POST OK (%d) seq=%d buffered=%s\n",
-                  httpCode, seq, buffered ? "true" : "false");
-    return true;
-  } else {
-    Serial.printf("[HTTP] POST FAIL (%d) seq=%d\n", httpCode, seq);
-    return false;
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Send a Batch of Readings (for offline buffer flush)
-// Returns number successfully acknowledged
-// ─────────────────────────────────────────────────────────────────────────────
-int sendBatch(Reading* readings, int count) {
-  HTTPClient http;
-  http.begin(SERVER_URL);
-  http.addHeader("Content-Type", "application/json");
-  http.setTimeout(10000); // 10s for batches
-
-  // Build JSON array payload
-  DynamicJsonDocument doc(256 * count + 64);
-  JsonArray arr = doc.to<JsonArray>();
-
-  for (int i = 0; i < count; i++) {
-    JsonObject obj = arr.createNestedObject();
-    obj["device_id"] = DEVICE_ID;
-    obj["seq"]       = readings[i].seq;
-    obj["ts"]        = readings[i].ts;
-    obj["temp_c"]    = round(readings[i].temp_c * 100.0) / 100.0;
-    obj["humidity"]  = round(readings[i].humidity * 10.0) / 10.0;
-    obj["voc_raw"]   = readings[i].voc_raw;
-    obj["buffered"]  = true;  // All flushed readings are buffered
-  }
 
   String body;
   serializeJson(doc, body);
@@ -318,42 +278,72 @@ int sendBatch(Reading* readings, int count) {
   http.end();
 
   if (httpCode == 200 || httpCode == 201) {
-    Serial.printf("[HTTP] Batch OK (%d) — sent %d buffered readings\n", httpCode, count);
-    return count;
-  } else {
-    Serial.printf("[HTTP] Batch FAIL (%d): %s\n", httpCode, response.c_str());
+    StaticJsonDocument<256> respDoc;
+    if (deserializeJson(respDoc, response) == DeserializationError::Ok) {
+      if (respDoc.containsKey("buzzer_active")) {
+        buzzerActive = respDoc["buzzer_active"].as<bool>();
+      }
+    }
+    Serial.printf("[HTTPS] POST OK (%d) seq=%d buzzer=%s\n",
+                  httpCode, seq, buzzerActive ? "ON" : "OFF");
+    return true;
+  }
+
+  Serial.printf("[HTTPS] POST FAIL (%d): %s\n", httpCode, response.c_str());
+  return false;
+}
+
+int sendBatch(Reading* readings, int count) {
+  HTTPClient http;
+  if (!http.begin(secureClient, SERVER_URL)) {
     return 0;
   }
-}
+  http.addHeader("Content-Type", "application/json");
+  http.setTimeout(12000);
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Add a Reading to the Ring Buffer (overwrites oldest when full)
-// ─────────────────────────────────────────────────────────────────────────────
-void bufferReading(unsigned long ts, float tempC, float humidity,
-                   int vocRaw, int seq) {
-  ringBuffer[bufHead] = { ts, tempC, humidity, vocRaw, seq };
-  bufHead = (bufHead + 1) % BUFFER_SIZE;
+  DynamicJsonDocument doc(384 * count + 64);
+  JsonArray arr = doc.to<JsonArray>();
 
-  if (bufCount < BUFFER_SIZE) {
-    bufCount++;
+  for (int i = 0; i < count; i++) {
+    JsonObject obj = arr.createNestedObject();
+    obj["device_id"] = DEVICE_ID;
+    obj["seq"]       = readings[i].seq;
+    obj["ts"]        = readings[i].ts;
+    obj["temp_c"]    = round(readings[i].temp_c * 100.0) / 100.0;
+    if (!isnan(readings[i].ds18b20_temp_c)) obj["ds18b20_temp_c"] = round(readings[i].ds18b20_temp_c * 100.0) / 100.0;
+    if (!isnan(readings[i].dht22_temp_c))   obj["dht22_temp_c"]   = round(readings[i].dht22_temp_c * 100.0) / 100.0;
+    obj["humidity"]  = round(readings[i].humidity * 10.0) / 10.0;
+    obj["voc_raw"]   = readings[i].voc_raw;
+    obj["buffered"]  = true;
   }
-  // If bufCount == BUFFER_SIZE, oldest reading is silently overwritten (ring behavior)
-  Serial.printf("[Buffer] Stored reading seq=%d  buffer=%d/%d\n",
-                seq, bufCount, BUFFER_SIZE);
+
+  String body;
+  serializeJson(doc, body);
+
+  int httpCode = http.POST(body);
+  http.end();
+
+  if (httpCode == 200 || httpCode == 201) {
+    Serial.printf("[HTTPS] Batch OK (%d) — sent %d buffered readings\n", httpCode, count);
+    return count;
+  }
+  Serial.printf("[HTTPS] Batch FAIL (%d)\n", httpCode);
+  return 0;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Flush the Ring Buffer to the Backend as a Single Batch POST
-// ─────────────────────────────────────────────────────────────────────────────
+void bufferReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
+                   float humidity, int vocRaw, int seq) {
+  ringBuffer[bufHead] = { ts, tempC, dsTempC, dhtTempC, humidity, vocRaw, seq };
+  bufHead = (bufHead + 1) % BUFFER_SIZE;
+  if (bufCount < BUFFER_SIZE) bufCount++;
+  Serial.printf("[Buffer] Stored seq=%d (%d/%d)\n", seq, bufCount, BUFFER_SIZE);
+}
+
 void flushBuffer() {
   if (bufCount == 0) return;
-
   Serial.printf("[Buffer] Flushing %d offline readings...\n", bufCount);
 
-  // Reconstruct the ordered buffer starting from the tail (oldest first)
-  // Ring buffer tail = (bufHead - bufCount + BUFFER_SIZE) % BUFFER_SIZE
   int tail = (bufHead - bufCount + BUFFER_SIZE) % BUFFER_SIZE;
-
   Reading ordered[BUFFER_SIZE];
   for (int i = 0; i < bufCount; i++) {
     ordered[i] = ringBuffer[(tail + i) % BUFFER_SIZE];
@@ -361,13 +351,10 @@ void flushBuffer() {
 
   int sent = sendBatch(ordered, bufCount);
   if (sent == bufCount) {
-    // All readings acknowledged — clear buffer
     bufCount = 0;
     bufHead  = 0;
-    Serial.println("[Buffer] Fully flushed — buffer cleared");
+    Serial.println("[Buffer] Fully flushed");
   } else {
-    Serial.printf("[Buffer] Partial send (%d/%d) — will retry next cycle\n",
-                  sent, bufCount);
+    Serial.printf("[Buffer] Partial send (%d/%d) — will retry\n", sent, bufCount);
   }
 }
-

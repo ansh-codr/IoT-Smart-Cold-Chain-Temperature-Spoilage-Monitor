@@ -25,6 +25,7 @@ import { ShelfLifeSpecimen } from '../components/ShelfLifeSpecimen.jsx';
 import { ShelfLifeGauge } from '../components/ShelfLifeGauge.jsx';
 import { DualModalSpoilageWidget } from '../components/DualModalSpoilageWidget.jsx';
 import { tempColor, tempBadge, vocColor, vocBadge, shelfLifeColor, fmtTs } from '../utils/helpers.js';
+import { apiUrl } from '../utils/api.js';
 
 export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, activeStatus, onSelectDevice }) {
   const [data, setData] = useState(null);
@@ -35,7 +36,7 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
   const loadOverview = async (devId = activeDeviceId) => {
     try {
       setRefreshing(true);
-      const url = devId ? `/api/overview?device_id=${encodeURIComponent(devId)}` : '/api/overview';
+      const url = devId ? apiUrl(`/api/overview?device_id=${encodeURIComponent(devId)}`) : apiUrl('/api/overview');
       const res = await fetch(url);
       if (res.ok) {
         const json = await res.json();

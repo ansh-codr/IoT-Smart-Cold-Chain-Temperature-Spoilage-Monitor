@@ -42,10 +42,10 @@ import {
   shelfLifeColor,
   fmtTs,
 } from './utils/helpers.js';
+import { apiUrl } from './utils/api.js';
 
 const DEVICE_STORAGE_KEY = 'coldchain_device_id';
 const DEFAULT_DEVICE = 'node-03';
-const API_BASE = '/api';
 
 function DashboardContent() {
   const { userProfile, logout } = useAuth();
@@ -69,13 +69,13 @@ function DashboardContent() {
       if (buzzerActive) {
         // Immediate stop request
         if (buzzerTimerRef.current) clearTimeout(buzzerTimerRef.current);
-        await fetch(`/api/devices/${devId}/buzzer`, {
+        await fetch(apiUrl(`/api/devices/${devId}/buzzer`), {
           method: 'DELETE'
         });
         setBuzzerActive(false);
       } else {
         // Start 30-second continuous alarm
-        await fetch(`/api/devices/${devId}/buzzer`, {
+        await fetch(apiUrl(`/api/devices/${devId}/buzzer`), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ duration_s: 30, action: 'start', triggered_by: 'dashboard' })
@@ -112,10 +112,10 @@ function DashboardContent() {
     if (!profileId || !deviceId) return;
     setProfileChanging(true);
     try {
-      await fetch(`${API_BASE}/devices/${deviceId}/profile`, {
+      await fetch(apiUrl(`/api/devices/${deviceId}/profile`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile_id: Number(profileId) }),
+        body: JSON.stringify({ profile_id: profileId }),
       });
     } catch (e) {
       console.error('Profile change failed:', e);

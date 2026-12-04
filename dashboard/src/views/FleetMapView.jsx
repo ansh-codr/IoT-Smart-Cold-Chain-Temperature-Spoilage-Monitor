@@ -14,6 +14,7 @@ import {
   Clock,
   Compass
 } from 'lucide-react';
+import { apiUrl } from '../utils/api.js';
 
 export function FleetMapView({ activeDeviceId = 'node-03', liveTemp = 26.1, onTriggerBuzzer, buzzerActive = false }) {
   const [selectedTruck, setSelectedTruck] = useState('TRK-809');
@@ -106,10 +107,10 @@ export function FleetMapView({ activeDeviceId = 'node-03', liveTemp = 26.1, onTr
 
     if (isBuzzerSounding) {
       setLocalBuzzer(false);
-      await fetch(`/api/devices/${nodeId}/buzzer`, { method: 'DELETE' });
+      await fetch(apiUrl(`/api/devices/${nodeId}/buzzer`), { method: 'DELETE' });
     } else {
       setLocalBuzzer(true);
-      await fetch(`/api/devices/${nodeId}/buzzer`, {
+      await fetch(apiUrl(`/api/devices/${nodeId}/buzzer`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ duration_s: 30, action: 'start', triggered_by: 'fleet_map' })

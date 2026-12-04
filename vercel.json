@@ -2,5 +2,11 @@
   "version": 2,
   "buildCommand": "npm run build",
   "outputDirectory": "dashboard/dist",
-  "crons": [{ "path": "/api/cron/offline", "schedule": "* * * * *" }]
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ],
+  "crons": [
+    { "path": "/api/cron/offline", "schedule": "* * * * *" }
+  ]
 }

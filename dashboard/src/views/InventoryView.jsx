@@ -15,6 +15,7 @@ import {
   ThermometerSnowflake,
   ShieldAlert
 } from 'lucide-react';
+import { apiUrl } from '../utils/api.js';
 
 export function InventoryView() {
   const [items, setItems] = useState([]);
@@ -49,9 +50,9 @@ export function InventoryView() {
       setRefreshing(true);
       setError(null);
       const [invRes, whRes, profRes] = await Promise.all([
-        fetch('/api/inventory'),
-        fetch('/api/warehouses'),
-        fetch('/api/profiles')
+        fetch(apiUrl('/api/inventory')),
+        fetch(apiUrl('/api/warehouses')),
+        fetch(apiUrl('/api/profiles'))
       ]);
 
       if (!invRes.ok) throw new Error(`Failed to load inventory (${invRes.status})`);
@@ -118,7 +119,7 @@ export function InventoryView() {
     const expiryTimestamp = Math.floor(Date.now() / 1000) + Number(formData.expiry_days) * 86400;
 
     try {
-      const res = await fetch('/api/inventory', {
+      const res = await fetch(apiUrl('/api/inventory'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

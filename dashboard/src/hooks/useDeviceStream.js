@@ -1,182 +1,231 @@
 /**
  * useDeviceStream.js
- * 
- * Custom hook: opens SSE stream to /api/stream?device_id=<id>.
- * - Handles "reading", "status", "alert" SSE events.
- * - Keeps last 200 readings in state for chart history.
- * - Fetches initial snapshot (status + last 100 readings) on mount.
- * - Auto-reconnects with exponential backoff on disconnect.
- * - Exposes connState: "connecting" | "live" | "reconnecting" | "error"
+ *
+ * Realtime telemetry hook:
+ * - In production (Firebase configured), subscribes directly to Firestore via onSnapshot
+ *   for device status, readings (last 200), and alerts (last 50). No SSE needed.
+ * - In local legacy mode (when VITE_FIREBASE_API_KEY is unset), falls back to SSE /api/stream.
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { collection, doc, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { db } from '../config/firebase.js';
+import { apiUrl } from '../utils/api.js';
 
-const API_BASE = '/api'
-const MAX_HISTORY = 200
-const INITIAL_BACKOFF_MS = 1000
-const MAX_BACKOFF_MS = 30000
+const MAX_HISTORY = 200;
+const INITIAL_BACKOFF_MS = 1000;
+const MAX_BACKOFF_MS = 30000;
+const USE_FIRESTORE_REALTIME = Boolean(import.meta.env.VITE_FIREBASE_API_KEY);
 
 export function useDeviceStream(deviceId) {
-  const [readings, setReadings] = useState([])      // last MAX_HISTORY readings
-  const [status, setStatus] = useState(null)        // latest /api/status payload
-  const [alerts, setAlerts] = useState([])          // alert history list
-  const [activeAlert, setActiveAlert] = useState(null)
-  const [connState, setConnState] = useState('connecting')
-  const [profiles, setProfiles] = useState([])
+  const [readings, setReadings] = useState([]);
+  const [status, setStatus] = useState(null);
+  const [alerts, setAlerts] = useState([]);
+  const [activeAlert, setActiveAlert] = useState(null);
+  const [connState, setConnState] = useState('connecting');
+  const [profiles, setProfiles] = useState([]);
 
-  const esRef = useRef(null)
-  const backoffRef = useRef(INITIAL_BACKOFF_MS)
-  const retryRef = useRef(null)
-  const mountedRef = useRef(true)
+  const esRef = useRef(null);
+  const backoffRef = useRef(INITIAL_BACKOFF_MS);
+  const retryRef = useRef(null);
+  const mountedRef = useRef(true);
 
-  // Fetch initial status snapshot
   const fetchInitialStatus = useCallback(async () => {
-    if (!deviceId) return
+    if (!deviceId) return;
     try {
-      const res = await fetch(`${API_BASE}/status?device_id=${deviceId}`)
-      if (!res.ok) return
-      const data = await res.json()
-      if (!mountedRef.current) return
-      setStatus(data)
-      if (data.active_alert) setActiveAlert(data.active_alert)
-    } catch (_) { /* backend may be down — SSE will show reconnecting */ }
-  }, [deviceId])
+      const res = await fetch(apiUrl(`/api/status?device_id=${encodeURIComponent(deviceId)}`));
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!mountedRef.current) return;
+      setStatus(data);
+      setActiveAlert(data.active_alert ?? null);
+    } catch (_) { /* ignore */ }
+  }, [deviceId]);
 
-  // Fetch last 100 readings for initial chart fill
   const fetchInitialReadings = useCallback(async () => {
-    if (!deviceId) return
+    if (!deviceId) return;
     try {
-      const res = await fetch(`${API_BASE}/readings?device_id=${deviceId}&limit=100`)
-      if (!res.ok) return
-      const data = await res.json()
-      if (!mountedRef.current) return
-      const normalized = (data.readings || []).map(normalizeReading)
-      setReadings(normalized.slice(-MAX_HISTORY))
-    } catch (_) {}
-  }, [deviceId])
+      const res = await fetch(apiUrl(`/api/readings?device_id=${encodeURIComponent(deviceId)}&limit=100`));
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!mountedRef.current) return;
+      const normalized = (data.readings || []).map(normalizeReading);
+      setReadings(normalized.slice(-MAX_HISTORY));
+    } catch (_) { /* ignore */ }
+  }, [deviceId]);
 
-  // Fetch alert history
   const fetchAlerts = useCallback(async () => {
-    if (!deviceId) return
+    if (!deviceId) return;
     try {
-      const res = await fetch(`${API_BASE}/alerts?device_id=${deviceId}&limit=50`)
-      if (!res.ok) return
-      const data = await res.json()
-      if (!mountedRef.current) return
-      setAlerts(data.alerts || [])
-    } catch (_) {}
-  }, [deviceId])
+      const res = await fetch(apiUrl(`/api/alerts?device_id=${encodeURIComponent(deviceId)}&limit=50`));
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!mountedRef.current) return;
+      setAlerts(data.alerts || []);
+    } catch (_) { /* ignore */ }
+  }, [deviceId]);
 
-  // Fetch profiles
   const fetchProfiles = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/profiles`)
-      if (!res.ok) return
-      const data = await res.json()
-      if (!mountedRef.current) return
-      setProfiles(data.profiles || [])
-    } catch (_) {}
-  }, [])
+      const res = await fetch(apiUrl('/api/profiles'));
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!mountedRef.current) return;
+      setProfiles(data.profiles || []);
+    } catch (_) { /* ignore */ }
+  }, []);
 
-  // Open SSE with backoff reconnect
-  const openStream = useCallback(() => {
-    if (!deviceId || !mountedRef.current) return
+  // Legacy SSE fallback when Firebase client config is not present
+  const openLegacyStream = useCallback(() => {
+    if (!deviceId || !mountedRef.current || USE_FIRESTORE_REALTIME) return;
 
-    setConnState('connecting')
-    const es = new EventSource(`${API_BASE}/stream?device_id=${deviceId}`)
-    esRef.current = es
+    setConnState('connecting');
+    const es = new EventSource(apiUrl(`/api/stream?device_id=${encodeURIComponent(deviceId)}`));
+    esRef.current = es;
 
     es.onopen = () => {
-      if (!mountedRef.current) return
-      backoffRef.current = INITIAL_BACKOFF_MS
-      setConnState('live')
-    }
+      if (!mountedRef.current) return;
+      backoffRef.current = INITIAL_BACKOFF_MS;
+      setConnState('live');
+    };
 
     es.addEventListener('reading', (e) => {
-      if (!mountedRef.current) return
+      if (!mountedRef.current) return;
       try {
-        const r = normalizeReading(JSON.parse(e.data))
+        const r = normalizeReading(JSON.parse(e.data));
         setReadings(prev => {
-          const next = [...prev, r]
-          return next.length > MAX_HISTORY ? next.slice(-MAX_HISTORY) : next
-        })
+          const next = [...prev, r];
+          return next.length > MAX_HISTORY ? next.slice(-MAX_HISTORY) : next;
+        });
       } catch (_) {}
-    })
+    });
 
     es.addEventListener('status', (e) => {
-      if (!mountedRef.current) return
+      if (!mountedRef.current) return;
       try {
-        const s = JSON.parse(e.data)
-        setStatus(prev => ({ ...(prev || {}), ...s }))
-        setActiveAlert(s.active_alert ?? null)
+        const s = JSON.parse(e.data);
+        setStatus(prev => ({ ...(prev || {}), ...s }));
+        setActiveAlert(s.active_alert ?? null);
       } catch (_) {}
-    })
+    });
 
     es.addEventListener('alert', (e) => {
-      if (!mountedRef.current) return
+      if (!mountedRef.current) return;
       try {
-        const alertEvent = JSON.parse(e.data)
-        // Refresh full alert list whenever any alert event arrives
-        fetchAlerts()
+        const alertEvent = JSON.parse(e.data);
+        fetchAlerts();
         if (alertEvent.action === 'opened' || alertEvent.action === 'escalated') {
-          setActiveAlert(alertEvent)
+          setActiveAlert(alertEvent);
         } else if (alertEvent.action === 'closed') {
-          setActiveAlert(prev =>
-            prev && prev.id === alertEvent.alert_id ? null : prev
-          )
+          setActiveAlert(prev => (prev && prev.id === alertEvent.alert_id ? null : prev));
         }
       } catch (_) {}
-    })
+    });
 
     es.onerror = () => {
-      if (!mountedRef.current) return
-      es.close()
-      esRef.current = null
-      setConnState('reconnecting')
-      const delay = Math.min(backoffRef.current, MAX_BACKOFF_MS)
-      backoffRef.current = Math.min(backoffRef.current * 2, MAX_BACKOFF_MS)
-      retryRef.current = setTimeout(openStream, delay)
-    }
-  }, [deviceId, fetchAlerts])
+      if (!mountedRef.current) return;
+      es.close();
+      esRef.current = null;
+      setConnState('reconnecting');
+      const delay = Math.min(backoffRef.current, MAX_BACKOFF_MS);
+      backoffRef.current = Math.min(backoffRef.current * 2, MAX_BACKOFF_MS);
+      retryRef.current = setTimeout(openLegacyStream, delay);
+    };
+  }, [deviceId, fetchAlerts]);
 
-  // Mount / deviceId change
   useEffect(() => {
-    mountedRef.current = true
-    backoffRef.current = INITIAL_BACKOFF_MS
+    mountedRef.current = true;
+    backoffRef.current = INITIAL_BACKOFF_MS;
 
-    if (deviceId) {
-      fetchInitialStatus()
-      fetchInitialReadings()
-      fetchAlerts()
-      fetchProfiles()
-      openStream()
+    if (!deviceId) return undefined;
+
+    fetchProfiles();
+    fetchInitialStatus();
+    fetchInitialReadings();
+    fetchAlerts();
+
+    if (USE_FIRESTORE_REALTIME) {
+      setConnState('connecting');
+      const deviceRef = doc(db, 'devices', deviceId);
+      const readingsQuery = query(collection(db, 'devices', deviceId, 'readings'), orderBy('ts', 'desc'), limit(MAX_HISTORY));
+      const alertsQuery = query(collection(db, 'devices', deviceId, 'alerts'), orderBy('started_at', 'desc'), limit(50));
+
+      const unsubDevice = onSnapshot(
+        deviceRef,
+        (snap) => {
+          if (!mountedRef.current) return;
+          setConnState('live');
+          if (!snap.exists()) return;
+          const data = snap.data();
+          const nowSec = Math.floor(Date.now() / 1000);
+          const mapped = {
+            device_id: deviceId,
+            online: data.last_ts ? nowSec - Number(data.last_ts) <= 30 : false,
+            last_seen_ts: data.last_ts || 0,
+            latest_reading: data.latest_reading ? normalizeReading(data.latest_reading) : null,
+            shelf_life: data.shelf_life || null,
+            spoilage_risk: data.spoilage_risk || null,
+            active_alert: data.active_alert || null,
+            product_profile: data.product_profile || null,
+            buffered_recovered_count: data.buffered_recovered_count || 0,
+          };
+          setStatus(mapped);
+          setActiveAlert(data.active_alert ?? null);
+        },
+        () => {
+          if (mountedRef.current) setConnState('reconnecting');
+        },
+      );
+
+      const unsubReadings = onSnapshot(readingsQuery, (snap) => {
+        if (!mountedRef.current) return;
+        const list = snap.docs.map(d => normalizeReading(d.data())).reverse();
+        setReadings(list);
+      });
+
+      const unsubAlerts = onSnapshot(alertsQuery, (snap) => {
+        if (!mountedRef.current) return;
+        const list = snap.docs.map(d => {
+          const a = d.data();
+          const duration_s = a.ended_at != null && a.started_at != null
+            ? Math.max(0, Number(a.ended_at) - Number(a.started_at))
+            : null;
+          return {
+            id: d.id,
+            ...a,
+            duration_s,
+            peak_value: a.peak_value != null ? Number(a.peak_value) : null,
+          };
+        });
+        setAlerts(list);
+      });
+
+      return () => {
+        mountedRef.current = false;
+        unsubDevice();
+        unsubReadings();
+        unsubAlerts();
+      };
     }
 
+    openLegacyStream();
     return () => {
-      mountedRef.current = false
-      if (esRef.current) { esRef.current.close(); esRef.current = null }
-      if (retryRef.current) clearTimeout(retryRef.current)
-    }
-  }, [deviceId, fetchInitialStatus, fetchInitialReadings, fetchAlerts, fetchProfiles, openStream])
+      mountedRef.current = false;
+      if (esRef.current) { esRef.current.close(); esRef.current = null; }
+      if (retryRef.current) clearTimeout(retryRef.current);
+    };
+  }, [deviceId, fetchInitialStatus, fetchInitialReadings, fetchAlerts, fetchProfiles, openLegacyStream]);
 
-  return { readings, status, alerts, activeAlert, connState, profiles, refetchAlerts: fetchAlerts }
+  return { readings, status, alerts, activeAlert, connState, profiles, refetchAlerts: fetchAlerts };
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-/**
- * Normalize a raw reading from the API into a consistent shape.
- * Fixes: temp_c/humidity returned as strings from MySQL DECIMAL columns.
- * Fixes: buffered returned as 0/1 integer instead of boolean.
- */
 function normalizeReading(r) {
   return {
     ...r,
-    temp_c:   Number(r.temp_c),
-    humidity: Number(r.humidity),
-    voc_raw:  Number(r.voc_raw),
+    temp_c: Number(r.temp_c),
+    humidity: r.humidity != null ? Number(r.humidity) : null,
+    voc_raw: r.voc_raw != null ? Number(r.voc_raw) : 0,
     buffered: Boolean(r.buffered === true || r.buffered === 1),
-    ts:       Number(r.ts),
-  }
+    ts: Number(r.ts),
+  };
 }
-

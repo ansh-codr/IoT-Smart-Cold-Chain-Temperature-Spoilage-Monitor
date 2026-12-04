@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Truck, Plus, CheckCircle2, Clock, AlertTriangle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { apiUrl } from '../utils/api.js';
 
 export function ShipmentsView() {
   const [shipments, setShipments] = useState([]);
@@ -19,8 +20,8 @@ export function ShipmentsView() {
 
   const loadData = () => {
     Promise.all([
-      fetch('/api/shipments').then(r => r.json()),
-      fetch('/api/warehouses').then(r => r.json())
+      fetch(apiUrl('/api/shipments')).then(r => r.json()),
+      fetch(apiUrl('/api/warehouses')).then(r => r.json())
     ]).then(([shipData, whData]) => {
       setShipments(shipData.shipments || []);
       setWarehouses(whData.warehouses || []);
@@ -38,7 +39,7 @@ export function ShipmentsView() {
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/shipments', {
+      const res = await fetch(apiUrl('/api/shipments'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

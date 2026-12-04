@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Repeat, Plus, CheckCircle2, Clock, AlertTriangle, ArrowRight, Building2 } from 'lucide-react';
+import { apiUrl } from '../utils/api.js';
 
 export function ReplacementView() {
   const [requests, setRequests] = useState([]);
@@ -27,9 +28,9 @@ export function ReplacementView() {
 
   const loadData = () => {
     Promise.all([
-      fetch('/api/replacements').then(r => r.json()),
-      fetch('/api/warehouses').then(r => r.json()),
-      fetch('/api/inventory').then(r => r.json())
+      fetch(apiUrl('/api/replacements')).then(r => r.json()),
+      fetch(apiUrl('/api/warehouses')).then(r => r.json()),
+      fetch(apiUrl('/api/inventory')).then(r => r.json())
     ]).then(([repData, whData, invData]) => {
       setRequests(repData.requests || []);
       setWarehouses(whData.warehouses || []);
@@ -52,7 +53,7 @@ export function ReplacementView() {
     e.preventDefault();
     const reqByTs = Math.floor(Date.now() / 1000) + Number(formData.required_by_hours) * 3600;
     try {
-      const res = await fetch('/api/replacements', {
+      const res = await fetch(apiUrl('/api/replacements'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -77,7 +78,7 @@ export function ReplacementView() {
   const handleAllocateSubmit = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch(`/api/replacements/${showAllocateModal.id}/allocate`, {
+      const res = await fetch(apiUrl(`/api/replacements/${showAllocateModal.id}/allocate`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
