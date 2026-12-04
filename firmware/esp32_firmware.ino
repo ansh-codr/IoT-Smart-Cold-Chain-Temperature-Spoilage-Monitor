@@ -265,6 +265,7 @@ bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
     Serial.println("[HTTPS] Failed to initialize client");
     return false;
   }
+  http.useHTTP10(true);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Key", DEVICE_KEY);
   http.setReuse(false);
@@ -310,6 +311,7 @@ int sendBatch(Reading* readings, int count) {
   if (!http.begin(secureClient, SERVER_URL)) {
     return 0;
   }
+  http.useHTTP10(true);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Key", DEVICE_KEY);
   http.setReuse(false);
