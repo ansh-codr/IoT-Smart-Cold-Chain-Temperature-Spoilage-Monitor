@@ -16,10 +16,12 @@ export default async function handler(req, res) {
   const shelfLife = data.shelf_life || null;
   const spoilageRisk = data.spoilage_risk || (profile && latestReading ? computeSpoilageRiskIndex(latestReading, profile, shelfLife) : null);
 
+  const lastSeen = Math.max(Number(data.last_received_at || 0), Number(data.last_ts || 0));
+
   return res.json({
     device_id: deviceId,
-    online: now() - (data.last_ts || 0) <= 30,
-    last_seen_ts: data.last_ts || 0,
+    online: lastSeen > 0 && now() - lastSeen <= 30,
+    last_seen_ts: lastSeen,
     latest_reading: latestReading,
     shelf_life: shelfLife,
     spoilage_risk: spoilageRisk,

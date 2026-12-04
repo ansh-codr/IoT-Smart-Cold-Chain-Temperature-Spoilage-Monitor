@@ -5,26 +5,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Devices & realtime subcollections: dashboard users may read, never write raw telemetry directly.
+    // Devices & realtime subcollections: dashboard may read for realtime onSnapshot, never write raw telemetry directly.
     // All sensor ingestion, state updates, and alert transitions occur exclusively via Firebase Admin SDK in /api/*.
     match /devices/{deviceId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow write: if false;
 
       match /readings/{seq} {
-        allow read: if isSignedIn();
+        allow read: if true;
         allow write: if false;
       }
 
       match /alerts/{alertId} {
-        allow read: if isSignedIn();
+        allow read: if true;
         allow write: if false;
       }
     }
 
-    // Reference & operational collections (read-only to authenticated dashboard clients; writes via /api/*)
+    // Reference & operational collections (read-only to dashboard clients; writes via /api/*)
     match /product_profiles/{profileId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow write: if false;
     }
 

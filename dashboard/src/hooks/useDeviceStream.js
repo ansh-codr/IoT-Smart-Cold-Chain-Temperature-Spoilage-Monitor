@@ -39,6 +39,7 @@ export function useDeviceStream(deviceId) {
       if (!mountedRef.current) return;
       setStatus(data);
       setActiveAlert(data.active_alert ?? null);
+      setConnState('live');
     } catch (_) { /* ignore */ }
   }, [deviceId]);
 
@@ -149,6 +150,17 @@ export function useDeviceStream(deviceId) {
       const deviceRef = doc(db, 'devices', deviceId);
       const readingsQuery = query(collection(db, 'devices', deviceId, 'readings'), orderBy('ts', 'desc'), limit(MAX_HISTORY));
       const alertsQuery = query(collection(db, 'devices', deviceId, 'alerts'), orderBy('started_at', 'desc'), limit(50));
+      let fallbackTimer = null;
+
+      const startRealtimePollFallback = () => {
+        if (fallbackTimer || !mountedRef.current) return;
+        fallbackTimer = setInterval(() => {
+          if (!mountedRef.current) return;
+          fetchInitialStatus();
+          fetchInitialReadings();
+          fetchAlerts();
+        }, 3000);
+      };
 
       const unsubDevice = onSnapshot(
         deviceRef,
@@ -158,10 +170,11 @@ export function useDeviceStream(deviceId) {
           if (!snap.exists()) return;
           const data = snap.data();
           const nowSec = Math.floor(Date.now() / 1000);
+          const lastSeen = Math.max(Number(data.last_received_at || 0), Number(data.last_ts || 0));
           const mapped = {
             device_id: deviceId,
-            online: data.last_ts ? nowSec - Number(data.last_ts) <= 30 : false,
-            last_seen_ts: data.last_ts || 0,
+            online: lastSeen > 0 && nowSec - lastSeen <= 30,
+            last_seen_ts: lastSeen,
             latest_reading: data.latest_reading ? normalizeReading(data.latest_reading) : null,
             shelf_life: data.shelf_life || null,
             spoilage_risk: data.spoilage_risk || null,
@@ -173,35 +186,48 @@ export function useDeviceStream(deviceId) {
           setActiveAlert(data.active_alert ?? null);
         },
         () => {
-          if (mountedRef.current) setConnState('reconnecting');
+          if (mountedRef.current) startRealtimePollFallback();
         },
       );
 
-      const unsubReadings = onSnapshot(readingsQuery, (snap) => {
-        if (!mountedRef.current) return;
-        const list = snap.docs.map(d => normalizeReading(d.data())).reverse();
-        setReadings(list);
-      });
+      const unsubReadings = onSnapshot(
+        readingsQuery,
+        (snap) => {
+          if (!mountedRef.current) return;
+          const list = snap.docs.map(d => normalizeReading(d.data())).reverse();
+          setReadings(list);
+        },
+        () => {
+          if (mountedRef.current) startRealtimePollFallback();
+        },
+      );
 
-      const unsubAlerts = onSnapshot(alertsQuery, (snap) => {
-        if (!mountedRef.current) return;
-        const list = snap.docs.map(d => {
-          const a = d.data();
-          const duration_s = a.ended_at != null && a.started_at != null
-            ? Math.max(0, Number(a.ended_at) - Number(a.started_at))
-            : null;
-          return {
-            id: d.id,
-            ...a,
-            duration_s,
-            peak_value: a.peak_value != null ? Number(a.peak_value) : null,
-          };
-        });
-        setAlerts(list);
-      });
+      const unsubAlerts = onSnapshot(
+        alertsQuery,
+        (snap) => {
+          if (!mountedRef.current) return;
+          const list = snap.docs.map(d => {
+            const a = d.data();
+            const duration_s = a.ended_at != null && a.started_at != null
+              ? Math.max(0, Number(a.ended_at) - Number(a.started_at))
+              : null;
+            return {
+              id: d.id,
+              ...a,
+              duration_s,
+              peak_value: a.peak_value != null ? Number(a.peak_value) : null,
+            };
+          });
+          setAlerts(list);
+        },
+        () => {
+          if (mountedRef.current) startRealtimePollFallback();
+        },
+      );
 
       return () => {
         mountedRef.current = false;
+        if (fallbackTimer) clearInterval(fallbackTimer);
         unsubDevice();
         unsubReadings();
         unsubAlerts();

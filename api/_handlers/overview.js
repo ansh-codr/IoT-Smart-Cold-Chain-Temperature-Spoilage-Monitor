@@ -21,7 +21,8 @@ export default async function handler(req, res) {
   let criticalAlerts = 0;
 
   for (const d of devices) {
-    if (d.last_ts && currentTime - d.last_ts <= 30) {
+    const lastSeen = Math.max(Number(d.last_received_at || 0), Number(d.last_ts || 0));
+    if (lastSeen > 0 && currentTime - lastSeen <= 30) {
       onlineDevices++;
     } else {
       offlineDevices++;
@@ -54,11 +55,12 @@ export default async function handler(req, res) {
     const rateFactor = Number(primaryDevice.last_rate_factor || 1.0);
     const rem = computeRemaining(consumedHours, profile);
 
+    const lastSeen = Math.max(Number(primaryDevice.last_received_at || 0), Number(primaryDevice.last_ts || 0));
     telemetrySnapshot = {
       device_id: devId,
       device_name: primaryDevice.name || devId,
-      online: primaryDevice.last_ts ? currentTime - primaryDevice.last_ts <= 30 : false,
-      last_seen_ts: primaryDevice.last_ts || null,
+      online: lastSeen > 0 ? currentTime - lastSeen <= 30 : false,
+      last_seen_ts: lastSeen || null,
       latest_reading: latestReading,
       active_alert: primaryDevice.active_alert || null,
       profile,

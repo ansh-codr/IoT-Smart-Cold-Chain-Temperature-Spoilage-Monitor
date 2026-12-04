@@ -39,8 +39,8 @@
 #define BUZZER_PIN     25
 
 // ─── Network & Production HTTPS Configuration ─────────────────────────────────
-const char* WIFI_SSID  = "YOUR_WIFI_SSID";
-const char* WIFI_PASS  = "YOUR_WIFI_PASSWORD";
+const char* WIFI_SSID  = "Ansh Yadav";
+const char* WIFI_PASS  = "8532850782";
 
 // EDITABLE PRODUCTION URL: Replace YOUR-VERCEL-DOMAIN with your deployed Vercel domain
 const char* SERVER_URL = "https://coldchain-iq.vercel.app/api/readings";
@@ -149,7 +149,9 @@ void loop() {
 
   digitalWrite(BUZZER_PIN, buzzerActive ? HIGH : LOW);
 
-  if (ntpSynced && (nowMs - lastNtpSyncMs > NTP_SYNC_INTERVAL_MS)) {
+  if ((!ntpSynced && (nowMs - lastNtpSyncMs > 30000UL)) ||
+      (ntpSynced && (nowMs - lastNtpSyncMs > NTP_SYNC_INTERVAL_MS))) {
+    lastNtpSyncMs = nowMs;
     syncNTP();
   }
 

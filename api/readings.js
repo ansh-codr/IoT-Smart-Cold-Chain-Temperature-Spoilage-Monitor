@@ -118,6 +118,7 @@ export async function ingestReadings(firestore, batch, deviceId, currentTime = n
           profile_id: profile.id || profileId,
           product_profile: profile,
           last_ts: state.last_ts,
+          last_received_at: currentTime,
           consumed_life_hours: state.consumed_life_hours,
           last_rate_factor: state.last_rate_factor,
           buffered_recovered_count: bufferedCount,
