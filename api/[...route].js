@@ -1,3 +1,4 @@
+import { db, firebaseInitError } from './_firebase.js';
 import alertsHandler from './_handlers/alerts.js';
 import profilesHandler from './_handlers/profiles.js';
 import overviewHandler from './_handlers/overview.js';
@@ -16,6 +17,25 @@ import deviceBuzzerHandler from './_handlers/deviceBuzzer.js';
 export default async function handler(req, res) {
   const rawPath = (req.url || '').split('?')[0].replace(/^\/api\/?/, '').replace(/\/+$/, '');
   const parts = rawPath ? rawPath.split('/') : [];
+
+  if (parts.length === 1 && parts[0] === 'health') {
+    return res.status(firebaseInitError ? 500 : 200).json({
+      ok: !firebaseInitError && Boolean(db),
+      hasProjectId: Boolean(process.env.FIREBASE_PROJECT_ID),
+      hasClientEmail: Boolean(process.env.FIREBASE_CLIENT_EMAIL),
+      hasPrivateKey: Boolean(process.env.FIREBASE_PRIVATE_KEY),
+      initError: firebaseInitError ? firebaseInitError.message : null,
+    });
+  }
+
+  if (firebaseInitError || !db) {
+    return res.status(500).json({
+      error: {
+        code: 'FIREBASE_INIT_ERROR',
+        message: firebaseInitError?.message || 'Firestore not initialized',
+      },
+    });
+  }
 
   if (parts.length === 1) {
     switch (parts[0]) {

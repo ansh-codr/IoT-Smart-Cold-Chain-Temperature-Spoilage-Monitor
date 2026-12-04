@@ -8,27 +8,46 @@ function normalizePrivateKey(raw) {
   if ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'"))) {
     key = key.slice(1, -1);
   }
-  return key.replace(/\\n/g, '\n');
+  key = key.replace(/\\n/g, '\n');
+  // If user pasted with spaces instead of newlines inside PEM header/footer, reconstruct lines
+  if (!key.includes('\n') && key.includes('-----BEGIN PRIVATE KEY-----')) {
+    key = key
+      .replace('-----BEGIN PRIVATE KEY-----', '-----BEGIN PRIVATE KEY-----\n')
+      .replace('-----END PRIVATE KEY-----', '\n-----END PRIVATE KEY-----\n')
+      .replace(/ +/g, '\n');
+  }
+  return key;
 }
 
-function getAppInstance() {
+export let firebaseInitError = null;
+let dbInstance = null;
+let authInstance = null;
+
+try {
   const existing = getApps();
+  let app;
   if (existing.length > 0) {
-    return existing[0];
-  }
-  const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
-  const privateKey = normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
+    app = existing[0];
+  } else {
+    const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+    const privateKey = normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
 
-  if (projectId && clientEmail && privateKey) {
-    return initializeApp({
-      credential: cert({ projectId, clientEmail, privateKey }),
-    });
+    if (projectId && clientEmail && privateKey) {
+      app = initializeApp({
+        credential: cert({ projectId, clientEmail, privateKey }),
+      });
+    } else {
+      app = initializeApp({ projectId: projectId || 'coldchain-iq-test' });
+    }
   }
-  return initializeApp({ projectId: projectId || 'coldchain-iq-test' });
+  dbInstance = getFirestore(app);
+  authInstance = getAuth(app);
+} catch (err) {
+  firebaseInitError = err;
+  console.error('[firebase] Init error:', err);
 }
 
-const app = getAppInstance();
-export const db = getFirestore(app);
-export const adminAuth = getAuth(app);
+export const db = dbInstance;
+export const adminAuth = authInstance;
 export const now = () => Math.floor(Date.now() / 1000);
