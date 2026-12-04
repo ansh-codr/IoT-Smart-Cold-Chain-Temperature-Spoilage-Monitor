@@ -122,7 +122,8 @@ export async function getPrimaryOpenAlert(deviceId) {
  * @returns {Promise<object[]>}
  */
 export async function listAlerts(deviceId, limit) {
-  const [rows] = await pool.execute(
+  const safeLimit = Math.max(1, parseInt(limit, 10) || 50);
+  const [rows] = await pool.query(
     `SELECT id, type, severity, started_at, ended_at,
             CASE WHEN ended_at IS NOT NULL THEN GREATEST(0, CAST(ended_at AS SIGNED) - CAST(started_at AS SIGNED)) ELSE NULL END AS duration_s,
             peak_value, message
@@ -130,7 +131,7 @@ export async function listAlerts(deviceId, limit) {
       WHERE device_id = ?
       ORDER BY started_at DESC
       LIMIT ?`,
-    [deviceId, limit],
+    [deviceId, safeLimit],
   );
   return rows;
 }

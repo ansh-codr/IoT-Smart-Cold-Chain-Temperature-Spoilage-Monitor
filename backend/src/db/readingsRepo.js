@@ -91,13 +91,14 @@ export async function getAllReadingsSorted(deviceId, conn = pool) {
  * @returns {Promise<object[]>}
  */
 export async function getLatestReadings(deviceId, n) {
-  const [rows] = await pool.execute(
+  const safeN = Math.max(1, parseInt(n, 10) || 3);
+  const [rows] = await pool.query(
     `SELECT ts, temp_c, ds18b20_temp_c, dht22_temp_c, voc_raw
        FROM readings
       WHERE device_id = ?
       ORDER BY ts DESC, seq DESC
       LIMIT ?`,
-    [deviceId, n],
+    [deviceId, safeN],
   );
   return rows.map(r => ({
     ts: Number(r.ts),
@@ -122,8 +123,8 @@ export async function getLatestReadings(deviceId, n) {
 export async function queryReadings({ device_id, from, to, limit }) {
   const fromTs = from ?? 0;
   const toTs = to ?? Math.floor(Date.now() / 1000);
-  const limitVal = limit ?? 100;
-  const [rows] = await pool.execute(
+  const limitVal = Math.max(1, parseInt(limit, 10) || 100);
+  const [rows] = await pool.query(
     `SELECT id, seq, ts, temp_c, ds18b20_temp_c, dht22_temp_c, humidity, voc_raw, buffered, received_at
        FROM readings
       WHERE device_id = ?
