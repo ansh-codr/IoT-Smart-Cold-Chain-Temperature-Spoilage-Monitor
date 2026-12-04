@@ -149,8 +149,6 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
   return (
     <div className="space-y-6">
       {loadError && <div className="glass-notice" role="alert">Unable to refresh overview. Displayed data may be out of date. <button onClick={() => loadOverview()}>Try again</button></div>}
-      <GlassHero deviceId={currentDeviceId} reading={latestR} shelfLife={shelfLife} online={isTelemetryLive} stale={isTelemetryStale} onRefresh={() => loadOverview()} refreshing={refreshing} />
-      <TelemetryPanel reading={latestR} shelfLife={shelfLife} readings={liveReadings} online={isTelemetryLive} />
 
       {/* ─── TOP HORIZONTAL SECTION: DUAL-MODAL SRI & THERMAL STABILITY TELEMETRY ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -165,6 +163,9 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
           profile={profile} 
         />
       </div>
+
+      <GlassHero deviceId={currentDeviceId} reading={latestR} shelfLife={shelfLife} online={isTelemetryLive} stale={isTelemetryStale} onRefresh={() => loadOverview()} refreshing={refreshing} />
+      <TelemetryPanel reading={latestR} shelfLife={shelfLife} readings={liveReadings} online={isTelemetryLive} />
 
       {/* Primary KPI Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
