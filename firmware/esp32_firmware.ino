@@ -39,13 +39,13 @@
 #define BUZZER_PIN     25
 
 // ─── Network & Production HTTPS Configuration ─────────────────────────────────
-const char* WIFI_SSID  = "SET_WIFI_SSID_LOCALLY";
-const char* WIFI_PASS  = "SET_WIFI_PASSWORD_LOCALLY";
+const char* WIFI_SSID  = "Ansh Yadav";
+const char* WIFI_PASS  = "8532850782";
 
 // EDITABLE PRODUCTION URL: Replace YOUR-VERCEL-DOMAIN with your deployed Vercel domain
 const char* SERVER_URL = "https://coldchain-iq.vercel.app/api/readings";
 // Set this locally to match the server-side ESP32_DEVICE_KEY; never commit a real key.
-const char* DEVICE_KEY = "SET_DEVICE_KEY_LOCALLY";
+const char* DEVICE_KEY = "49f76f9bc8147b8625fa3aec88aeb6c9df5033fc405f0272";
 const char* DEVICE_ID  = "node-03";
 
 // GTS Root R1 CA Certificate (Google Trust Services / Vercel Edge TLS)
@@ -267,7 +267,8 @@ bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
   }
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Key", DEVICE_KEY);
-  http.setTimeout(8000);
+  http.setReuse(false);
+  http.setTimeout(15000);
 
   StaticJsonDocument<384> doc;
   doc["device_id"] = DEVICE_ID;
@@ -300,6 +301,7 @@ bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
   }
 
   Serial.printf("[HTTPS] POST FAIL (%d): %s\n", httpCode, response.c_str());
+  secureClient.stop();
   return false;
 }
 
@@ -310,7 +312,8 @@ int sendBatch(Reading* readings, int count) {
   }
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Key", DEVICE_KEY);
-  http.setTimeout(12000);
+  http.setReuse(false);
+  http.setTimeout(20000);
 
   DynamicJsonDocument doc(384 * count + 64);
   JsonArray arr = doc.to<JsonArray>();
@@ -339,6 +342,7 @@ int sendBatch(Reading* readings, int count) {
     return count;
   }
   Serial.printf("[HTTPS] Batch FAIL (%d)\n", httpCode);
+  secureClient.stop();
   return 0;
 }
 
