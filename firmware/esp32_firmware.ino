@@ -28,8 +28,7 @@
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <DHT.h>
-#include <NTPClient.h>
-#include <WiFiUDP.h>
+#include <time.h>
 #include <Preferences.h>
 
 // ─── Pin Configuration ────────────────────────────────────────────────────────
@@ -107,8 +106,6 @@ int bufCount = 0;
 OneWire           oneWire(DS18B20_PIN);
 DallasTemperature ds18b20(&oneWire);
 DHT               dht(DHT_PIN, DHT_TYPE);
-WiFiUDP           ntpUDP;
-NTPClient         timeClient(ntpUDP, "pool.ntp.org", 0, 60000); // UTC Unix seconds
 Preferences       prefs;
 WiFiClientSecure  secureClient;
 
@@ -140,7 +137,6 @@ void setup() {
   secureClient.setCACert(ROOT_CA_CERT);
 
   connectWiFi();
-  timeClient.begin();
   syncNTP();
 }
 
@@ -187,10 +183,12 @@ void connectWiFi() {
 
 void syncNTP() {
   if (WiFi.status() != WL_CONNECTED) return;
-  if (timeClient.update()) {
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo, 5000)) {
     ntpSynced = true;
     lastNtpSyncMs = millis();
-    Serial.printf("[NTP] Synced UTC Unix: %lu\n", (unsigned long)timeClient.getEpochTime());
+    Serial.printf("[NTP] Synced UTC Unix: %lu\n", (unsigned long)time(nullptr));
   }
 }
 
@@ -230,8 +228,9 @@ void readAndSend() {
     return;
   }
 
-  unsigned long ts = ntpSynced
-    ? (unsigned long)timeClient.getEpochTime()
+  time_t nowSec = time(nullptr);
+  unsigned long ts = (ntpSynced && nowSec > 1700000000)
+    ? (unsigned long)nowSec
     : (1700000000UL + (millis() / 1000UL));
 
   seqCounter++;

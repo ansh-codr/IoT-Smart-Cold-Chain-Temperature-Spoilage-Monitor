@@ -16,7 +16,7 @@ Install via **Arduino IDE → Library Manager**:
 - `DallasTemperature` (Miles Burton)
 - `DHT sensor library` + `Adafruit Unified Sensor` (Adafruit)
 - `ArduinoJson` (Benoit Blanchon)
-- `NTPClient` (Fabrice Weinberg)
+- Built-in ESP32 `<time.h>` (`configTime` SNTP — no external NTP library needed)
 
 Board package: **esp32** by Espressif Systems (`ESP32 Dev Module`).
 
