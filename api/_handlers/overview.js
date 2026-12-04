@@ -1,7 +1,7 @@
-import { db, now } from './_firebase.js';
-import { computeSpoilageRiskIndex, computeRemaining } from './_lib/decayModel.js';
-import { getProfileById } from './_lib/profiles.js';
-import { verifyRequestUser } from './_lib/auth.js';
+import { db, now } from '../_firebase.js';
+import { computeSpoilageRiskIndex, computeRemaining } from '../_lib/decayModel.js';
+import { getProfileById } from '../_lib/profiles.js';
+import { verifyRequestUser } from '../_lib/auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: { code: 'METHOD_NOT_ALLOWED' } });

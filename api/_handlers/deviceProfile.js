@@ -1,6 +1,6 @@
-import { db, now } from '../../_firebase.js';
-import { recomputeFromReadings, computeRemaining, computeSpoilageRiskIndex } from '../../_lib/decayModel.js';
-import { getProfileById } from '../../_lib/profiles.js';
+import { db, now } from '../_firebase.js';
+import { recomputeFromReadings, computeRemaining, computeSpoilageRiskIndex } from '../_lib/decayModel.js';
+import { getProfileById } from '../_lib/profiles.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'PUT') return res.status(405).json({ error: { code: 'METHOD_NOT_ALLOWED' } });

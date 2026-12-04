@@ -1,6 +1,6 @@
-import { db, now } from './_firebase.js';
-import { ensureProfilesSeeded } from './_lib/profiles.js';
-import { verifyRequestUser } from './_lib/auth.js';
+import { db, now } from '../_firebase.js';
+import { ensureProfilesSeeded } from '../_lib/profiles.js';
+import { verifyRequestUser } from '../_lib/auth.js';
 
 export default async function handler(req, res) {
   const user = await verifyRequestUser(req);

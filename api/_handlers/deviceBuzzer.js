@@ -1,4 +1,4 @@
-import { db, now } from '../../_firebase.js';
+import { db, now } from '../_firebase.js';
 
 export default async function handler(req, res) {
   const { device_id } = req.query;
