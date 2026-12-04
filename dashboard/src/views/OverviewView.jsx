@@ -21,7 +21,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { TrendChart } from '../components/TrendChart.jsx';
-import { ShelfLifeSpecimen } from '../components/ShelfLifeSpecimen.jsx';
+import { GlassHero } from '../components/GlassHero.jsx';
 import { ShelfLifeGauge } from '../components/ShelfLifeGauge.jsx';
 import { DualModalSpoilageWidget } from '../components/DualModalSpoilageWidget.jsx';
 import { tempColor, tempBadge, vocColor, vocBadge, shelfLifeColor, fmtTs } from '../utils/helpers.js';
@@ -31,6 +31,7 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [lastFetchTime, setLastFetchTime] = useState(Date.now());
 
   const loadOverview = async (devId = activeDeviceId) => {
@@ -41,9 +42,11 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
       if (res.ok) {
         const json = await res.json();
         setData(json);
+        setLoadError(false);
         setLastFetchTime(Date.now());
-      }
+      } else setLoadError(true);
     } catch (err) {
+      setLoadError(true);
       console.error('Failed to load overview data:', err);
     } finally {
       setLoading(false);
@@ -73,10 +76,11 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
   const serverTime = data?.server_time || Math.floor(Date.now() / 1000);
 
   // Determine freshness of IoT telemetry
-  const readingAgeS = telemetry?.last_seen_ts ? (serverTime - telemetry.last_seen_ts) : null;
+  const latestTimestamp = activeStatus?.last_received_at ?? activeStatus?.last_seen_ts ?? telemetry?.last_seen_ts;
+  const readingAgeS = latestTimestamp ? (serverTime - latestTimestamp) : null;
   const liveLatest = liveReadings.length > 0 ? liveReadings[liveReadings.length - 1] : null;
-  const isTelemetryLive = liveLatest ? true : (readingAgeS !== null && readingAgeS <= 35);
-  const isTelemetryStale = !liveLatest && readingAgeS !== null && readingAgeS > 35 && readingAgeS <= 300;
+  const isTelemetryLive = readingAgeS !== null && readingAgeS >= 0 && readingAgeS <= 35;
+  const isTelemetryStale = readingAgeS !== null && readingAgeS > 35 && readingAgeS <= 300;
   const isTelemetryUnavailable = !liveLatest && (readingAgeS === null || readingAgeS > 300);
 
   // Primary sensor metrics (prefer real-time live SSE readings over polled snapshot)
@@ -86,6 +90,9 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
   const shelfLife = activeStatus?.shelf_life || telemetry?.shelf_life;
   const tColor = tempColor(latestR?.temp_c, profile);
   const vColor = vocColor(latestR?.voc_raw, profile);
+  const dhtTemperature = latestR?.dht22_temp_c;
+  const probeTemperature = latestR?.ds18b20_temp_c;
+  const probeDrift = dhtTemperature != null && probeTemperature != null ? Math.abs(Number(probeTemperature) - Number(dhtTemperature)) : null;
 
   const cards = [
     {
@@ -140,43 +147,8 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
 
   return (
     <div className="space-y-6">
-      {/* Overview Header Banner */}
-      <div className="bg-[#1E1E1E] border border-[#333333] p-6 rounded-2xl shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A]"></span>
-            <h2 className="text-xl font-bold text-[#F5F5F5] tracking-tight">ColdChain IQ Operations Dashboard</h2>
-          </div>
-          <p className="text-xs text-[#A3A3A3]">
-            Integrated multi-tenant cold-chain logistics, batch-level Arrhenius physical degradation tracking, and ESP32 telemetry.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Telemetry freshness pill */}
-          <div className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border ${
-            isTelemetryLive
-              ? 'bg-[#16A34A]/15 text-[#16A34A] border-[#16A34A]/40'
-              : isTelemetryStale
-              ? 'bg-[#D97706]/15 text-[#D97706] border-[#D97706]/40'
-              : 'bg-[#A31C18]/15 text-[#A31C18] border-[#A31C18]/40'
-          }`}>
-            {isTelemetryLive ? <Wifi size={13} /> : <WifiOff size={13} />}
-            <span>
-              {isTelemetryLive ? 'Sensors Ingesting Live (ESP32)' : isTelemetryStale ? 'Telemetry Stale (>35s)' : 'Sensors Offline'}
-            </span>
-          </div>
-
-          <button
-            onClick={loadOverview}
-            disabled={refreshing}
-            className="p-2 rounded-lg bg-[#242424] hover:bg-[#333333] text-[#A3A3A3] hover:text-[#F5F5F5] border border-[#333333] transition-colors"
-            title="Refresh dashboard stats"
-          >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </div>
+      {loadError && <div className="glass-notice" role="alert">Unable to refresh overview. Displayed data may be out of date. <button onClick={() => loadOverview()}>Try again</button></div>}
+      <GlassHero deviceId={currentDeviceId} reading={latestR} shelfLife={shelfLife} online={isTelemetryLive} stale={isTelemetryStale} onRefresh={() => loadOverview()} refreshing={refreshing} />
 
       {/* ─── TOP HORIZONTAL SECTION: DUAL-MODAL SRI & THERMAL STABILITY TELEMETRY ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -188,20 +160,19 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
         />
         <TrendChart 
           readings={liveReadings} 
-          profile={profile || { t_min_c: 2, t_max_c: 8 }} 
+          profile={profile} 
         />
       </div>
 
       {/* Primary KPI Metrics Grid */}
-      <ShelfLifeSpecimen percent={shelfLife?.remaining_life_percent ?? telemetry?.remaining_life_percent} rateFactor={shelfLife?.rate_factor ?? telemetry?.rate_factor ?? 1} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {cards.map((c, i) => {
           const Icon = c.icon;
           return (
-            <div 
+            <button type="button"
               key={i}
               onClick={() => onNavigate(c.action)}
-              className="bg-[#1E1E1E] border border-[#333333] hover:border-[#444444] p-5 rounded-xl shadow-sm transition-all cursor-pointer group flex flex-col justify-between"
+              className="bg-[#1E1E1E] border border-[#333333] hover:border-[#444444] p-5 rounded-xl shadow-sm transition-all cursor-pointer group flex flex-col justify-between text-left w-full"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#A3A3A3] uppercase tracking-wider">{c.title}</span>
@@ -217,7 +188,7 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
                 <span>Inspect Module</span>
                 <ArrowRight size={12} />
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -237,7 +208,7 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
                 </span>
               </div>
               <p className="text-xs text-[#A3A3A3]">
-                Calibrated DS18B20 1-Wire thermal probe, DHT22 ambient humidity, and MQ-135 VOC indicative channel.
+                DS18B20 and DHT22 temperature channels, plus indicative MQ-135 readings.
               </p>
             </div>
           </div>
@@ -255,7 +226,7 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-[#242424] border border-[#333333] rounded-xl p-4">
             <p className="text-xs font-bold text-[#A3A3A3] uppercase tracking-wider">Probe cross-check</p>
-            {latestR?.ds18b20_temp_c != null ? <><p className="text-2xl font-mono font-bold text-[#F5F5F5] mt-2">Δ {Math.abs(Number(latestR.ds18b20_temp_c) - Number(latestR.dht22_temp_c ?? latestR.temp_c)).toFixed(2)}°C</p><p className="text-[11px] text-[#A3A3A3]">DS18B20 {Number(latestR.ds18b20_temp_c).toFixed(2)}°C · DHT22 {Number(latestR.dht22_temp_c ?? latestR.temp_c).toFixed(2)}°C</p></> : <><p className="text-sm font-bold text-[#F5F5F5] mt-3">Probe unavailable</p><p className="text-[11px] text-[#A3A3A3]">Wire DS18B20 to activate drift monitoring.</p></>}
+            {probeDrift != null ? <><p className="text-2xl font-mono font-bold text-[#F5F5F5] mt-2">Δ {probeDrift.toFixed(2)}°C</p><p className="text-[11px] text-[#A3A3A3]">DS18B20 {Number(probeTemperature).toFixed(2)}°C · DHT22 {Number(dhtTemperature).toFixed(2)}°C</p>{probeDrift > 1 && <p className="text-[var(--warning)] mt-2" role="status">Sensor drift exceeds 1°C</p>}</> : <><p className="text-sm font-bold text-[#F5F5F5] mt-3">Probe comparison unavailable</p><p className="text-[11px] text-[#A3A3A3]">Both DS18B20 and DHT22 readings are required.</p></>}
           </div>
           {/* Temperature */}
           <div className={`bg-[#242424] border ${tColor === 'red' ? 'border-[#A31C18]' : tColor === 'amber' ? 'border-[#D97706]' : 'border-[#333333]'} rounded-xl p-4 flex flex-col justify-between`}>
@@ -276,7 +247,7 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
               <span className="text-xs text-[#A3A3A3] font-semibold">&deg;C</span>
             </div>
             <div className="text-[11px] text-[#A3A3A3] border-t border-[#333333] pt-2">
-              Safe window: <strong className="text-[#F5F5F5]">{profile ? `${profile.t_min_c}°C – ${profile.t_max_c}°C` : '2°C – 8°C'}</strong>
+              Safe window: <strong className="text-[#F5F5F5]">{profile ? `${profile.t_min_c}°C – ${profile.t_max_c}°C` : 'No profile assigned'}</strong>
             </div>
           </div>
 
@@ -285,7 +256,7 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#A3A3A3] uppercase tracking-wider">Humidity (DHT22)</span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-[#64748B]/15 text-[#64748B] border border-[#64748B]/40">
-                Optimal
+                Context
               </span>
             </div>
             <div className="my-2 flex items-baseline gap-1.5">
@@ -332,14 +303,14 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
             </div>
             <div className="my-2 flex items-baseline gap-1.5">
               <span className="text-3xl font-extrabold text-[#F5F5F5] font-mono">
-                {telemetry?.rate_factor != null ? `${Number(telemetry.rate_factor).toFixed(2)}×` : '1.00×'}
+                {telemetry?.rate_factor != null ? `${Number(telemetry.rate_factor).toFixed(2)}×` : '—'}
               </span>
               <span className="text-xs text-[#A3A3A3] font-semibold">Rate Factor</span>
             </div>
             <div className="text-[11px] text-[#A3A3A3] border-t border-[#333333] pt-2">
               {telemetry?.rate_factor > 1.05 
                 ? `Ageing ${(telemetry.rate_factor).toFixed(1)}× faster than reference`
-                : 'Storage at ideal baseline rate'}
+                : telemetry?.rate_factor != null ? 'Storage at baseline rate' : 'Awaiting profile data'}
             </div>
           </div>
         </div>

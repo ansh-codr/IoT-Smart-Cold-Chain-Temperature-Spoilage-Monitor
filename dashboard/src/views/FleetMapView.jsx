@@ -125,7 +125,7 @@ export function FleetMapView({ activeDeviceId = 'node-03', liveTemp = 26.1, onTr
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#F5F5F5] tracking-tight flex items-center gap-2">
-            <span>Fleet Geospatial Transit Tracker</span>
+            <span>Fleet Geospatial Transit Tracker — Demo</span>
             <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#16A34A]/20 text-[#16A34A] border border-[#16A34A]/30">
               Live GPS Sync
             </span>

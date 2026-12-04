@@ -26,7 +26,7 @@ export function Sidebar({ activeTab, onSelectTab, userProfile, onLogout, collaps
     { id: 'shipments', label: 'Shipments', icon: Truck },
     { id: 'alerts', label: 'Risk & Alerts', icon: AlertTriangle },
     { id: 'replacement', label: 'Replacement Planner', icon: Repeat },
-    { id: 'reports', label: 'Audit Reports (PDF)', icon: FileText },
+    { id: 'reports', label: 'Audit Reports', icon: FileText },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -69,6 +69,8 @@ export function Sidebar({ activeTab, onSelectTab, userProfile, onLogout, collaps
           return (
             <button
               key={item.id}
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={item.label}
               onClick={() => onSelectTab(item.id)}
               className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 isActive 

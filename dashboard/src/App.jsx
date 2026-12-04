@@ -344,6 +344,8 @@ function DashboardContent() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              aria-label={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+              aria-expanded={!sidebarCollapsed}
               className="p-1.5 rounded-lg text-[#A3A3A3] hover:text-[#F5F5F5] hover:bg-[#242424] transition-colors"
             >
               <Menu size={18} />
@@ -358,6 +360,7 @@ function DashboardContent() {
             {/* Device selector */}
             <div className="flex items-center gap-2">
               <input
+                aria-label="Device ID"
                 className="bg-[#242424] border border-[#333333] rounded-lg px-2.5 py-1.5 text-xs text-[#F5F5F5] w-28 focus:outline-none focus:border-[#16A34A] font-mono"
                 value={deviceInput}
                 onChange={e => setDeviceInput(e.target.value)}
@@ -422,7 +425,7 @@ function DashboardContent() {
                 : 'bg-[#D97706]/10 text-[#D97706] border-[#D97706]/30'
             }`}>
               {connState === 'live' ? (
-                <><span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />Live SSE</>
+                <><span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />Live</>
               ) : (
                 <><Loader2 size={10} className="animate-spin text-[#D97706]" />Sync</>
               )}
