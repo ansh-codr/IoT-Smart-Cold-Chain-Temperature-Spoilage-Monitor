@@ -19,6 +19,10 @@ export function verifyTelegramSecret(req) {
   return typeof provided === 'string' && provided === expected;
 }
 
+export function isAuthorizedTelegramChat(chatId, env = process.env) {
+  return Boolean(env.TELEGRAM_CHAT_ID) && chatId != null && String(chatId) === String(env.TELEGRAM_CHAT_ID).trim();
+}
+
 async function resolveDeviceId(arg) {
   if (arg) {
     const clean = arg.trim().toLowerCase();
@@ -253,6 +257,10 @@ export default async function handler(req, res) {
   }
 
   const update = req.body || {};
+  const chatId = update.message?.chat?.id ?? update.callback_query?.message?.chat?.id;
+  if (!isAuthorizedTelegramChat(chatId)) {
+    return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Telegram chat is not authorized' } });
+  }
   try {
     if (update.message?.text && update.message?.chat?.id) {
       await handleCommand(update.message.chat.id, update.message.text);

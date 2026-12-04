@@ -1,8 +1,13 @@
+import { verifyRequestUser } from './_lib/auth.js';
+import { requireAdmin } from './_lib/authPolicy.js';
+
 export default async function handler(req, res) {
   try {
     const rawPath = (req.url || '').split('?')[0].replace(/^\/api\/?/, '').replace(/\/+$/, '');
     const parts = rawPath ? rawPath.split('/') : [];
 
+    req.authUser = await verifyRequestUser(req);
+    if (parts[0] === 'admin' || (req.method !== 'GET' && ['inventory', 'shipments', 'replacements', 'devices'].includes(parts[0]))) requireAdmin(req.authUser);
     if (parts.length === 1 && parts[0] === 'ping') {
       return res.status(200).json({ ok: true, node: process.version, path: rawPath });
     }
@@ -65,6 +70,7 @@ export default async function handler(req, res) {
 
     return res.status(404).json({ error: { code: 'NOT_FOUND', message: `Unknown API route: /api/${rawPath}` } });
   } catch (err) {
+    if (err.status === 401 || err.status === 403) return res.status(err.status).json({ error: { code: err.status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN', message: err.message } });
     console.error('[api/[...route]] Unhandled error:', err);
     return res.status(500).json({
       error: {

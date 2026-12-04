@@ -1,8 +1,10 @@
 import { db, now } from './_firebase.js';
 import { computeSpoilageRiskIndex } from './_lib/decayModel.js';
 import { getProfileById } from './_lib/profiles.js';
+import { verifyRequestUser } from './_lib/auth.js';
 
 export default async function handler(req, res) {
+  try { await verifyRequestUser(req); } catch { return res.status(401).json({ error: { code: 'UNAUTHORIZED' } }); }
   if (req.method !== 'GET') return res.status(405).json({ error: { code: 'METHOD_NOT_ALLOWED' } });
   const deviceId = req.query.device_id;
   if (!deviceId) return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: 'device_id is required' } });

@@ -39,11 +39,13 @@
 #define BUZZER_PIN     25
 
 // ─── Network & Production HTTPS Configuration ─────────────────────────────────
-const char* WIFI_SSID  = "Ansh Yadav";
-const char* WIFI_PASS  = "8532850782";
+const char* WIFI_SSID  = "SET_WIFI_SSID_LOCALLY";
+const char* WIFI_PASS  = "SET_WIFI_PASSWORD_LOCALLY";
 
 // EDITABLE PRODUCTION URL: Replace YOUR-VERCEL-DOMAIN with your deployed Vercel domain
 const char* SERVER_URL = "https://coldchain-iq.vercel.app/api/readings";
+// Set this locally to match the server-side ESP32_DEVICE_KEY; never commit a real key.
+const char* DEVICE_KEY = "SET_DEVICE_KEY_LOCALLY";
 const char* DEVICE_ID  = "node-03";
 
 // GTS Root R1 CA Certificate (Google Trust Services / Vercel Edge TLS)
@@ -264,6 +266,7 @@ bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
     return false;
   }
   http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
   http.setTimeout(8000);
 
   StaticJsonDocument<384> doc;
@@ -306,6 +309,7 @@ int sendBatch(Reading* readings, int count) {
     return 0;
   }
   http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
   http.setTimeout(12000);
 
   DynamicJsonDocument doc(384 * count + 64);

@@ -1,6 +1,6 @@
 # API Contract — Smart Cold Chain Monitor
 
-> Planned hosted security migration: protected dashboard APIs require a valid Firebase ID token and return 401 for missing or invalid credentials; administrator-only actions return 403 to other users. A development bypass requires both a non-production environment and `ALLOW_DEV_AUTH_BYPASS=true`. Device ingestion and Telegram require separate machine authentication and are not covered by Firebase user tokens.
+> Hosted security: dashboard APIs require a valid Firebase ID token and return 401 for missing or invalid credentials; administrator-only actions return 403 to other users. A development bypass requires both a non-production environment and `ALLOW_DEV_AUTH_BYPASS=true`. Device ingestion uses the `X-Device-Key` header; Telegram and cron use their respective secrets.
 **Version:** 1.0.0  
 **Last updated:** 2026-10-04  
 **⚠️ Single Source of Truth — Never change endpoints or field names without updating this document first.**

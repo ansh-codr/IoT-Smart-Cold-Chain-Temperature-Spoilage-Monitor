@@ -33,6 +33,7 @@ Board package: **esp32** by Espressif Systems (`ESP32 Dev Module`).
    const char* SERVER_URL = "https://YOUR-VERCEL-DOMAIN.vercel.app/api/readings";
    ```
 4. Set `DEVICE_ID` (e.g. `"node-03"`).
+   Set `DEVICE_KEY` locally to match the server's `ESP32_DEVICE_KEY` environment variable. Never commit a real key.
 5. Flash to the ESP32 and open Serial Monitor at `115200` baud.
 
 ## TLS Security & Offline Resilience

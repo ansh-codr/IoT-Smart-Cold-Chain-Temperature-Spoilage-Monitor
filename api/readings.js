@@ -2,6 +2,8 @@ import { db, now } from './_firebase.js';
 import { applyReading, computeRemaining, computeSpoilageRiskIndex } from './_lib/decayModel.js';
 import { getProfileById } from './_lib/profiles.js';
 import { evaluateDeviceAlerts } from './_lib/alerts.js';
+import { verifyDeviceKey } from './_lib/deviceAuth.js';
+import { verifyRequestUser } from './_lib/auth.js';
 
 export function validateReadingsBatch(body) {
   const batch = Array.isArray(body) ? body : [body];
@@ -147,6 +149,11 @@ export async function ingestReadings(firestore, batch, deviceId, currentTime = n
 }
 
 export default async function handler(req, res) {
+  if (req.method === 'POST') {
+    if (!verifyDeviceKey(req)) return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid device key' } });
+  } else {
+    try { await verifyRequestUser(req); } catch { return res.status(401).json({ error: { code: 'UNAUTHORIZED' } }); }
+  }
   if (req.method === 'GET') {
     const deviceId = req.query.device_id;
     if (!deviceId) return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: 'device_id is required' } });

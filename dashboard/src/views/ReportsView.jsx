@@ -85,8 +85,20 @@ export function ReportsView({ activeDeviceId = 'node-03' }) {
     fetchReport(selectedDevice);
   }, [selectedDevice]);
 
-  const handleDownloadCsv = () => {
-    window.location.href = apiUrl(`/api/report?device_id=${selectedDevice}&format=csv`);
+  const handleDownloadCsv = async () => {
+    try {
+      const res = await fetch(apiUrl(`/api/report?device_id=${encodeURIComponent(selectedDevice)}&format=csv`));
+      if (!res.ok) throw new Error(`Report request failed (${res.status})`);
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${selectedDevice}-report.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('CSV export failed:', err);
+      window.alert('Unable to download this report. Please try again.');
+    }
   };
 
   const handlePrintPdf = () => {

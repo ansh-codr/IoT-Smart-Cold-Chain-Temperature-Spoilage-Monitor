@@ -16,7 +16,7 @@ export async function authenticateUser(req, verifyToken, env = process.env) {
     }
   }
   if (env.NODE_ENV !== 'production' && env.ALLOW_DEV_AUTH_BYPASS === 'true') {
-    return { id: 'dev-admin', email: 'admin@coldchainiq.com', display_name: 'Local administrator', system_role: 'admin' };
+    return { id: 'local-development', email: '', display_name: 'Local administrator', system_role: 'admin' };
   }
   throw new AuthError(401, 'Authentication required');
 }

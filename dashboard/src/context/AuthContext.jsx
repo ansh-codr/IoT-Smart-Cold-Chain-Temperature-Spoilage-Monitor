@@ -17,9 +17,8 @@ export function AuthProvider({ children }) {
         const token = await firebaseUser.getIdToken();
         headers['Authorization'] = `Bearer ${token}`;
       } else {
-        // Fallback simulated session for immediate zero-config dev
-        headers['x-dev-email'] = 'admin@coldchainiq.com';
-        headers['x-dev-name'] = 'Platform Administrator';
+        setUserProfile(null);
+        return;
       }
 
       const res = await fetch(apiUrl('/api/auth/me'), { headers });
