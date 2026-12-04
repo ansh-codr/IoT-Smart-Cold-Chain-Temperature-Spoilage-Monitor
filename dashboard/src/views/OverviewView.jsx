@@ -77,11 +77,16 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
   const serverTime = data?.server_time || Math.floor(Date.now() / 1000);
 
   // Determine freshness of IoT telemetry
-  const latestTimestamp = activeStatus?.last_received_at ?? activeStatus?.last_seen_ts ?? telemetry?.last_seen_ts;
-  const readingAgeS = latestTimestamp ? (serverTime - latestTimestamp) : null;
   const liveLatest = liveReadings.length > 0 ? liveReadings[liveReadings.length - 1] : null;
-  const isTelemetryLive = readingAgeS !== null && readingAgeS >= 0 && readingAgeS <= 35;
-  const isTelemetryStale = readingAgeS !== null && readingAgeS > 35 && readingAgeS <= 300;
+  const latestTimestamp = Math.max(
+    Number(liveLatest?.ts || 0),
+    Number(activeStatus?.last_received_at || 0),
+    Number(activeStatus?.last_seen_ts || 0),
+    Number(telemetry?.last_seen_ts || 0),
+  ) || null;
+  const readingAgeS = latestTimestamp ? (serverTime - latestTimestamp) : null;
+  const isTelemetryLive = Boolean(activeStatus?.online || telemetry?.online) || (readingAgeS !== null && readingAgeS >= -5 && readingAgeS <= 35);
+  const isTelemetryStale = !isTelemetryLive && readingAgeS !== null && readingAgeS > 35 && readingAgeS <= 300;
   const isTelemetryUnavailable = !liveLatest && (readingAgeS === null || readingAgeS > 300);
 
   // Primary sensor metrics (prefer real-time live SSE readings over polled snapshot)
@@ -114,10 +119,12 @@ export function OverviewView({ onNavigate, liveReadings = [], activeDeviceId, ac
     },
     {
       title: 'IoT Monitoring Nodes',
-      value: `${stats?.online_devices ?? 0} Online`,
-      sub: stats?.offline_devices > 0 ? `${stats.offline_devices} node(s) offline` : 'All telemetry active',
+      value: `${Math.max(stats?.online_devices ?? 0, isTelemetryLive ? 1 : 0)} Online`,
+      sub: (isTelemetryLive && (stats?.online_devices ?? 0) === 0)
+        ? 'All telemetry active'
+        : (stats?.offline_devices > 0 ? `${stats.offline_devices} node(s) offline` : 'All telemetry active'),
       icon: Cpu,
-      color: stats?.offline_devices > 0 ? '#D97706' : '#16A34A',
+      color: (!isTelemetryLive && stats?.offline_devices > 0) ? '#D97706' : '#16A34A',
       action: 'iot'
     },
     {
