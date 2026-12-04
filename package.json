@@ -1,0 +1,7 @@
+{
+  "name": "coldchain-iq-vercel",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "npm --prefix dashboard run build" },
+  "dependencies": { "firebase-admin": "^14.5.0" }
+}
