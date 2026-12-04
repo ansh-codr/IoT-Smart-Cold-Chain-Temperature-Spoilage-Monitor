@@ -7,8 +7,8 @@
     { "source": "/api/status", "destination": "/api/status" },
     { "source": "/api/cron/offline", "destination": "/api/cron/offline" },
     { "source": "/api/telegram/webhook", "destination": "/api/telegram/webhook" },
-    { "source": "/api/(.*)", "destination": "/api/router" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/api/:path*", "destination": "/api/router" },
+    { "source": "/:path*", "destination": "/index.html" }
   ],
   "crons": [
     { "path": "/api/cron/offline", "schedule": "0 0 * * *" }
