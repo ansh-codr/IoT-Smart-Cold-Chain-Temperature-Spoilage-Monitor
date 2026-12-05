@@ -301,6 +301,8 @@ bool sendReading(unsigned long ts, float tempC, float dsTempC, float dhtTempC,
     if (deserializeJson(respDoc, response) == DeserializationError::Ok) {
       if (respDoc.containsKey("buzzer_active")) {
         buzzerActive = respDoc["buzzer_active"].as<bool>();
+      } else if (respDoc.containsKey("buzzer")) {
+        buzzerActive = respDoc["buzzer"].as<bool>();
       }
     }
     Serial.printf("[HTTPS] POST OK (%d) seq=%d buzzer=%s (%lums)\n",

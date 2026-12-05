@@ -141,7 +141,7 @@ export async function ingest(payload) {
 
     const buzzerActive = isBuzzerActive(deviceId);
     console.log(`[ingest] device=${deviceId} count=${readings.length} accepted=${accepted} duplicates=${duplicates} buzzer=${buzzerActive}`);
-    return { accepted, duplicates, buzzer: buzzerActive };
+    return { accepted, duplicates, buzzer: buzzerActive, buzzer_active: buzzerActive };
 
   } catch (err) {
     await conn.rollback();
